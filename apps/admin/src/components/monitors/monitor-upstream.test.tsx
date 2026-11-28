@@ -474,7 +474,8 @@ it('enables only Vault Basic auth when the runtime capability is ready and saves
   })
   renderModal(monitor,[],true)
   await user.click(await screen.findByRole('button', { name:'Auth' }))
-  expect(screen.getByRole('button', { name:'OAuth2 (unavailable)' })).toBeDisabled()
+  expect(screen.getByRole('button', { name:'OAuth2 (Provider not configured)' })).toBeDisabled()
+  expect(screen.getByRole('button', { name:'OAuth2 (Provider not configured)' })).toHaveAttribute('title', 'OAuth2 (Provider not configured)')
   expect(screen.getByRole('button', { name:'CAS (unavailable)' })).toBeDisabled()
   await user.click(screen.getByRole('button', { name:'Basic' }))
   await user.selectOptions(await screen.findByLabelText('Vault'), '12')
@@ -511,7 +512,7 @@ it('saves OAuth2 provider and Vault metadata and clears credentials when the des
   await waitFor(() => expect(api.patch).toHaveBeenCalledWith('/admin/monitors/7', expect.objectContaining({ check: expect.objectContaining({ advancedConfig: expect.objectContaining({ auth: { type: 'oauth2', oauth2: { providerId: 'auth', vault: { vaultId: 12, secretId: 20 }, scope: 'read' } } }) }) })))
   await user.selectOptions(screen.getByLabelText('Approved destination'), 'other')
   expect(screen.getByText('No authentication configured.')).toBeInTheDocument()
-  expect(screen.getByRole('button', { name: 'OAuth2 (unavailable)' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'OAuth2 (Provider not configured)' })).toBeDisabled()
 })
 
 it('reopens scoped CAS with the saved secret and rejects a non-GET check', async () => {
