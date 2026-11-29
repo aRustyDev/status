@@ -16,3 +16,20 @@ test('trusted registry statements match the application and reviewed CAS fingerp
   assert.deepEqual(fixtureRegistryStatements(name, sha).map(item => item.params[0]), ['preview-monitor'])
   assert.throws(() => fixtureCatalog('shared/fixture', sha, true), /identity/)
 })
+
+test('OAuth2 fixture is absent by default and registry fingerprints its resolved provider', async () => {
+  const name = 'status-p-' + 'a'.repeat(24) + '-fixture', sha = 'b'.repeat(40)
+  assert.deepEqual(fixtureCatalog(name, sha).oauth2Providers, [])
+  const catalog = fixtureCatalog(name, sha, true, true)
+  const provider = catalog.oauth2Providers[0]
+  const endpoint = catalog.endpoints.find(item => item.id === 'preview-oauth2')
+  assert.deepEqual(endpoint.authProviders.oauth2, {providerRef: provider.id})
+  assert.equal(provider.url, 'https://preview-fixture.invalid/oauth/token')
+  assert.equal(endpoint.url, 'https://preview-fixture.invalid/oauth-health')
+  assert.equal(provider.binding, 'PREVIEW_FIXTURE')
+  assert.equal(provider.serviceId, name)
+  const resolved = {...endpoint, authProviders:{oauth2:provider}}
+  const row = fixtureRegistryStatements(name, sha, true, true).find(item => item.params[0] === endpoint.id)
+  assert.equal(row.params[1], await endpointFingerprint(resolved))
+  assert.throws(() => fixtureCatalog(name, sha, false, 'true'), /identity/)
+})

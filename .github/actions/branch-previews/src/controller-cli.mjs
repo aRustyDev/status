@@ -193,7 +193,7 @@ export async function main(env = process.env) {
         let fixtureSettings = {}
         if (fixture.enabled) {
           const wrappers = await buildTrustedPreviewWrappers({ control, branchDir, dir: temp, fixtureSource, probe: fixture.probe, subscriber: fixture.subscriber })
-          const isolatedFixture = { source: fixtureSource, ...(casSource ? { casSource } : {}), probe: fixture.probe, subscriber: fixture.subscriber, expiresAt:fixture.expiresAt, wrappers }
+          const isolatedFixture = { source: fixtureSource, ...(casSource ? { casSource } : {}), oauth2: fixture.oauth2, probe: fixture.probe, subscriber: fixture.subscriber, expiresAt:fixture.expiresAt, wrappers }
           fixtureSettings = { databaseOwned: database.owned === true, isolatedFixture }
           {
             const probeName = installation().workerStem(selector, sha) + '-' + manifest.components.probe.suffix
@@ -209,7 +209,7 @@ export async function main(env = process.env) {
         }
         const workerSettings = { ...settings, d1DatabaseId: database.id, d1DatabaseName: database.name, previewEnvironment:fixture.environment, ...fixtureSettings }
         const { names } = createBranchConfigs({ settings: workerSettings, selector, sha, branchDir, dir: temp, subscriber, appId })
-        if (fixture.enabled) await adapter.initializeFixtureRegistry(database, fixtureRegistryStatements(names.fixture, sha, Boolean(casSource)))
+        if (fixture.enabled) await adapter.initializeFixtureRegistry(database, fixtureRegistryStatements(names.fixture, sha, Boolean(casSource), fixture.oauth2))
         await recordResources({ workers: names, gateway: names.gateway, ...(subscriber ? {subscriberExpiresAt:subscriber.expiresAt} : {}) })
         await deployBranchWorkers({ settings: workerSettings, selector, sha, branchDir, dir: temp, run, subscriber, appId,
           installSecrets: async (component, name) => install(name, component === 'subscriber' ? {} : workerSecrets[component]) })

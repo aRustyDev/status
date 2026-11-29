@@ -17,7 +17,7 @@ export function createBranchConfigs({ settings, selector, sha, branchDir, dir, s
   if (fixture && subscriber) throw new Error('Legacy subscriber approval and isolated fixtures are mutually exclusive')
   if (fixture) {
     if (settings.databaseOwned !== true || !settings.d1DatabaseId || !settings.d1DatabaseName) throw new Error('Isolated fixtures require an owned database')
-    if (typeof fixture !== 'object' || Array.isArray(fixture) || Object.keys(fixture).some(key => !['source','casSource','wrappers','subscriber','probe','expiresAt'].includes(key)) || !path.isAbsolute(fixture.source || '') || (fixture.casSource !== undefined && !path.isAbsolute(fixture.casSource)) || (fixture.subscriber !== undefined && typeof fixture.subscriber !== 'boolean') || (fixture.probe !== undefined && typeof fixture.probe !== 'boolean')) throw new Error('Invalid isolated fixture source')
+    if (typeof fixture !== 'object' || Array.isArray(fixture) || Object.keys(fixture).some(key => !['source','casSource','oauth2','wrappers','subscriber','probe','expiresAt'].includes(key)) || !path.isAbsolute(fixture.source || '') || (fixture.casSource !== undefined && !path.isAbsolute(fixture.casSource)) || (fixture.oauth2 !== undefined && typeof fixture.oauth2 !== 'boolean') || (fixture.subscriber !== undefined && typeof fixture.subscriber !== 'boolean') || (fixture.probe !== undefined && typeof fixture.probe !== 'boolean')) throw new Error('Invalid isolated fixture source')
     if (fixture.casSource && path.resolve(fixture.casSource) !== path.resolve(branchDir, 'workers', 'cas.mjs')) throw new Error('CAS source must be the feature artifact')
     if (!Number.isSafeInteger(fixture.expiresAt) || fixture.expiresAt <= Date.now() || fixture.expiresAt > Date.now()+48*3600_000) throw new Error('Invalid fixture approval expiry')
     const wrappers = fixture.wrappers
@@ -39,10 +39,11 @@ export function createBranchConfigs({ settings, selector, sha, branchDir, dir, s
   }
   for (const key of Object.keys(settings.resourceBindings || {})) if (!Object.hasOwn(names,key)) throw new Error('Unexpected component binding')
   const fixtureService = fixture && { binding: 'PREVIEW_FIXTURE', service: names.fixture }
-  const catalog = fixture && fixtureCatalog(names.fixture, sha, Boolean(fixture.casSource))
+  const catalog = fixture && fixtureCatalog(names.fixture, sha, Boolean(fixture.casSource), fixture.oauth2 === true)
   const fixtureEndpoints = fixture && JSON.stringify(catalog.endpoints)
+  const fixtureProviders = fixture?.oauth2 ? JSON.stringify(catalog.oauth2Providers) : undefined
   if (fixture?.casSource) {
-    const config = { name: names.cas, main: fixture.casSource, compatibility_date: compatibilityDate, workers_dev: false, preview_urls: false, observability: { enabled: true }, d1_databases: [{ binding: 'DB', database_id: settings.d1DatabaseId, database_name: settings.d1DatabaseName }], triggers: { crons: [] }, vars: { ENDPOINTS: fixtureEndpoints, MONITOR_AUTH_READY: 'true', MONITOR_CAS_READY: 'true' }, services: [fixtureService] }
+    const config = { name: names.cas, main: fixture.casSource, compatibility_date: compatibilityDate, workers_dev: false, preview_urls: false, observability: { enabled: true }, d1_databases: [{ binding: 'DB', database_id: settings.d1DatabaseId, database_name: settings.d1DatabaseName }], triggers: { crons: [] }, vars: { ENDPOINTS: fixtureEndpoints, ...(fixtureProviders ? { OAUTH2_PROVIDERS:fixtureProviders, MONITOR_OAUTH2_READY:'true' } : {}), MONITOR_AUTH_READY: 'true', MONITOR_CAS_READY: 'true' }, services: [fixtureService] }
     writeFileSync(path.join(dir, 'cas.json'), JSON.stringify(config), { mode: 0o600 })
     order.splice(1, 0, 'cas')
   }
@@ -116,6 +117,7 @@ export function createBranchConfigs({ settings, selector, sha, branchDir, dir, s
       if (services.some(service => ['PREVIEW_FIXTURE', 'CAS_PROBE'].includes(service.binding))) throw new Error('Conflicting fixture service')
       services.push(fixtureService)
       vars.ENDPOINTS = fixtureEndpoints
+      if (fixtureProviders) { vars.OAUTH2_PROVIDERS = fixtureProviders; vars.MONITOR_AUTH_READY = 'true'; vars.MONITOR_OAUTH2_READY = 'true' }
       vars.CHANNELS_READY = 'false'
       vars.EMAIL_READY = 'false'
       if (id === 'api' || id === 'probe') {
