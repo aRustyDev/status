@@ -23,8 +23,9 @@ export function fixturePolicy(config, ref, sha, now = Date.now()) {
   }
   for (const [branch, approval] of Object.entries(config.branches)) {
     if (!branchPolicy(branch) || !approval || typeof approval !== 'object' || Array.isArray(approval) ||
-        Object.keys(approval).some(key => !['sha', 'cas', 'subscriber', 'probe', 'expiresAt', 'artifacts'].includes(key)) ||
+        Object.keys(approval).some(key => !['sha', 'cas', 'oauth2', 'subscriber', 'probe', 'expiresAt', 'artifacts'].includes(key)) ||
         !/^[a-f0-9]{40}$/.test(approval.sha) || ['cas', 'subscriber', 'probe'].some(key => typeof approval[key] !== 'boolean') ||
+        (approval.oauth2 !== undefined && typeof approval.oauth2 !== 'boolean') ||
         !Number.isSafeInteger(approval.expiresAt) || approval.expiresAt <= 0 || approval.expiresAt > now + 48 * 3600_000 || !validApprovalArtifacts(approval.artifacts)) throw new Error('Invalid fixture approval')
   }
   if (!Object.hasOwn(config.branches, ref)) return { enabled: false, environment: policy.environment }
@@ -32,7 +33,7 @@ export function fixturePolicy(config, ref, sha, now = Date.now()) {
   // Keep later commits isolated without granting them the old release's
   // fixture privileges. Existing active Workers are not changed here.
   if (approval.sha !== sha || approval.expiresAt <= now) return { enabled: false, environment: 'schema', isolatedFallback: true }
-  return { enabled: true, environment: 'schema', cas: approval.cas, subscriber: approval.subscriber, probe: approval.probe, expiresAt:approval.expiresAt }
+  return { enabled: true, environment: 'schema', cas: approval.cas, oauth2: approval.oauth2 === true, subscriber: approval.subscriber, probe: approval.probe, expiresAt:approval.expiresAt }
 }
 
 // Once a ref has used an isolated fixture, later unapproved commits stay on
