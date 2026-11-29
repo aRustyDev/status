@@ -43,7 +43,7 @@ export function createBranchConfigs({ settings, selector, sha, branchDir, dir, s
   const fixtureEndpoints = fixture && JSON.stringify(catalog.endpoints)
   const fixtureProviders = fixture?.oauth2 ? JSON.stringify(catalog.oauth2Providers) : undefined
   if (fixture?.casSource) {
-    const config = { name: names.cas, main: fixture.casSource, compatibility_date: compatibilityDate, workers_dev: false, preview_urls: false, observability: { enabled: true }, d1_databases: [{ binding: 'DB', database_id: settings.d1DatabaseId, database_name: settings.d1DatabaseName }], triggers: { crons: [] }, vars: { ENDPOINTS: fixtureEndpoints, ...(fixtureProviders ? { OAUTH2_PROVIDERS:fixtureProviders } : {}), MONITOR_AUTH_READY: 'true', MONITOR_CAS_READY: 'true' }, services: [fixtureService] }
+    const config = { name: names.cas, main: fixture.casSource, compatibility_date: compatibilityDate, workers_dev: false, preview_urls: false, observability: { enabled: true }, d1_databases: [{ binding: 'DB', database_id: settings.d1DatabaseId, database_name: settings.d1DatabaseName }], triggers: { crons: [] }, vars: { ENDPOINTS: fixtureEndpoints, ...(fixtureProviders ? { OAUTH2_PROVIDERS:fixtureProviders, MONITOR_OAUTH2_READY:'true' } : {}), MONITOR_AUTH_READY: 'true', MONITOR_CAS_READY: 'true' }, services: [fixtureService] }
     writeFileSync(path.join(dir, 'cas.json'), JSON.stringify(config), { mode: 0o600 })
     order.splice(1, 0, 'cas')
   }
@@ -117,7 +117,7 @@ export function createBranchConfigs({ settings, selector, sha, branchDir, dir, s
       if (services.some(service => ['PREVIEW_FIXTURE', 'CAS_PROBE'].includes(service.binding))) throw new Error('Conflicting fixture service')
       services.push(fixtureService)
       vars.ENDPOINTS = fixtureEndpoints
-      if (fixtureProviders) { vars.OAUTH2_PROVIDERS = fixtureProviders; vars.MONITOR_AUTH_READY = 'true' }
+      if (fixtureProviders) { vars.OAUTH2_PROVIDERS = fixtureProviders; vars.MONITOR_AUTH_READY = 'true'; vars.MONITOR_OAUTH2_READY = 'true' }
       vars.CHANNELS_READY = 'false'
       vars.EMAIL_READY = 'false'
       if (id === 'api' || id === 'probe') {

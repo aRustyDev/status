@@ -106,6 +106,7 @@ test('isolated fixtures use only release-owned Workers and the owned database', 
     assert.equal(JSON.parse(api.vars.ACTION_ENDPOINTS)[0].serviceId, names.fixture)
     assert.equal(JSON.parse(api.vars.ENDPOINTS)[1].authProviders.cas.url, 'https://preview-fixture.invalid/cas/v1/tickets')
     assert.equal(api.vars.OAUTH2_PROVIDERS, undefined)
+    assert.equal(api.vars.MONITOR_OAUTH2_READY, undefined)
     const oauthSettings = { ...fixtureSettings, isolatedFixture: {...fixtureSettings.isolatedFixture, oauth2:true} }
     createBranchConfigs({ settings:oauthSettings, selector:select, sha, branchDir:'/feature', dir })
     for (const id of ['api', 'statusApi', 'monitoring', 'probe', 'cas']) {
@@ -113,6 +114,7 @@ test('isolated fixtures use only release-owned Workers and the owned database', 
       assert.equal(JSON.parse(config.vars.OAUTH2_PROVIDERS)[0].serviceId, names.fixture)
       assert.equal(JSON.parse(config.vars.ENDPOINTS).at(-1).authProviders.oauth2.providerRef, 'preview-oauth2-provider')
       assert.equal(config.vars.MONITOR_AUTH_READY, 'true')
+      assert.equal(config.vars.MONITOR_OAUTH2_READY, 'true')
       assert.ok(config.services.some(service => service.binding === 'PREVIEW_FIXTURE' && service.service === names.fixture))
     }
     assert.throws(() => createBranchConfigs({ settings:{...fixtureSettings,isolatedFixture:{...fixtureSettings.isolatedFixture,oauth2:'true'}}, selector:select, sha, branchDir:'/feature', dir }), /fixture source/)
