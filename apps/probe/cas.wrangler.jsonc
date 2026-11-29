@@ -11,7 +11,7 @@
       "name": "status-cas-probe-staging",
       "workers_dev": false,
       "preview_urls": false,
-      "vars": { "ENDPOINTS": "[]" },
+      "vars": { "ENDPOINTS": "[]", "OAUTH2_PROVIDERS": "[{\"id\":\"zitadel-woven\",\"name\":\"Zitadel\",\"url\":\"https://id.auth.woven/oauth/v2/token\"}]" },
       "d1_databases": [{ "binding": "DB", "database_name": "status-board-staging", "database_id": "REPLACE_STAGING_D1_ID", "migrations_dir": "../worker/migrations" }],
       "vpc_services": []
     }

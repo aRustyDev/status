@@ -43,7 +43,20 @@ function normalizeAuthProviders(value: unknown): NonNullable<Endpoint['authProvi
   return result
 }
 
-export function parseEndpoints(config: string): Map<string, Endpoint> {
+export function parseOAuth2Providers(config = '[]'): Map<string, AuthProvider> {
+  const parsed: unknown = JSON.parse(config)
+  if (!Array.isArray(parsed)) throw new Error('OAuth2 providers must be an array')
+  const providers = new Map<string, AuthProvider>()
+  for (const value of parsed) {
+    const provider = normalizeAuthProviders({ oauth2: value }).oauth2!
+    if (providers.has(provider.id)) throw new Error('Duplicate OAuth2 provider')
+    providers.set(provider.id, provider)
+  }
+  return providers
+}
+
+export function parseEndpoints(config: string, oauth2Config = '[]'): Map<string, Endpoint> {
+  const oauth2Providers = parseOAuth2Providers(oauth2Config)
   const parsed: unknown = JSON.parse(config || '[]')
   if (!Array.isArray(parsed)) throw new Error('ENDPOINTS must be an array')
   const entries = new Map<string, Endpoint>()
@@ -61,7 +74,17 @@ export function parseEndpoints(config: string): Map<string, Endpoint> {
     }
     const endpoint = value as Endpoint
     if (endpoint.requestPolicy !== undefined) endpoint.requestPolicy = normalizePolicy(endpoint.requestPolicy)
-    if (endpoint.authProviders !== undefined) endpoint.authProviders = normalizeAuthProviders(endpoint.authProviders)
+    if (endpoint.authProviders !== undefined) {
+      const raw = endpoint.authProviders as Record<string, unknown>
+      const oauth2 = raw?.oauth2
+      if (oauth2 && typeof oauth2 === 'object' && !Array.isArray(oauth2) && 'providerRef' in oauth2) {
+        const reference = oauth2 as Record<string, unknown>
+        if (Object.keys(reference).length !== 1 || typeof reference.providerRef !== 'string') throw new Error('Invalid OAuth2 provider reference')
+        const provider = oauth2Providers.get(reference.providerRef)
+        if (!provider) throw new Error('Unknown OAuth2 provider reference')
+        endpoint.authProviders = normalizeAuthProviders({ ...raw, oauth2: provider })
+      } else endpoint.authProviders = normalizeAuthProviders(endpoint.authProviders)
+    }
     entries.set(value.id, endpoint)
   }
   return entries
