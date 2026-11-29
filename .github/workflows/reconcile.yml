@@ -47,7 +47,7 @@ jobs:
           path: control
           persist-credentials: false
           token: ${{ inputs.fixture && secrets.FIXTURE_SOURCE_READ_TOKEN || github.token }}
-      - uses: aRustyDev/status/.github/actions/branch-previews@08f80ef65f56eb5cfc3c4197ccc0ddc2fd837e1a
+      - uses: aRustyDev/status/.github/actions/branch-previews@e97f8c5e7746eb6d685b50d3e52b6945debe68ed
         with:
           operation: reconcile
           config: ${{ inputs.config }}
