@@ -21,7 +21,8 @@
         "crons": []
       },
       "vars": {
-        "ENDPOINTS": "[]"
+        "ENDPOINTS": "[]",
+        "OAUTH2_PROVIDERS": "[{\"id\":\"zitadel-woven\",\"name\":\"Zitadel\",\"url\":\"https://id.auth.woven/oauth/v2/token\"}]"
       },
       "d1_databases": [
         {
