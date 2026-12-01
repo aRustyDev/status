@@ -5,6 +5,7 @@ import { Alert, ApiError, ConfirmModal, DataTable, DataTh, EmptyTableRow, ErrorS
 import { Link } from 'react-router-dom'
 import { deliveryHistoryUrl } from '../deliveryHistoryUrl'
 import { api } from '../api/client'
+import { useCapabilities } from '../capabilities'
 
 type Action = { id:string; name:string; endpointId:string; triggerStatus:string; vaultId:number; secretId:number; enabled:number; version:number; checkIds:string[] }
 type Choice = {id:string;name:string}
@@ -14,6 +15,7 @@ type Vault = {id:number;name:string}
 type Secret = {id:number;name:string;type:string}
 
 export default function CloudflareActions() {
+  const capabilities = useCapabilities()
   const qc=useQueryClient(), [editing,setEditing]=useState<Action|'new'|null>(null), [removing,setRemoving]=useState<Action|null>(null)
   const [busy,setBusy]=useState(false), [message,setMessage]=useState('')
   const actions=useQuery<Action[]>({queryKey:['worker-actions'],queryFn:()=>api.get('/admin/actions')})
@@ -32,7 +34,7 @@ export default function CloudflareActions() {
   }
   return <PageContainer>
     <PageHeader title="Actions" subtitle="HTTP requests sent when a monitor changes status" actions={<>
-      <Link to={deliveryHistoryUrl('actions')} className="btn btn-secondary"><span className="material-symbols-outlined" aria-hidden="true">history</span> Run history</Link>
+      {capabilities.supportedRoutes.includes('/admin/delivery-history') && <Link to={deliveryHistoryUrl('actions')} className="btn btn-secondary"><span className="material-symbols-outlined" aria-hidden="true">history</span> Run history</Link>}
       <button type="button" className="btn btn-primary" onClick={() => setEditing('new')}><span className="material-symbols-outlined" aria-hidden="true">add</span> Add Action</button>
     </>} />
     <Alert tone="info">Actions send approved HTTPS requests using Vault credentials. Link actions to monitors and configure delays and cooldowns in the monitor editor. Each event is attempted at most once.</Alert>

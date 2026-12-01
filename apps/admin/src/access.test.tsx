@@ -141,7 +141,7 @@ it.each([
 
 it.each([
   ['operator', ['/admin/', '/admin/actions']],
-  ['admin', ['/admin/']],
+  ['admin', ['/admin/', '/admin/actions']],
 ])('keeps action delivery history unavailable for %s without its role and capability', async (role, supportedRoutes) => {
   vi.mocked(api.get).mockImplementation(async (path: string) => {
     if (path === '/auth/me') return { id: 'identity', email: 'test@example.com', role }
@@ -152,6 +152,19 @@ it.each([
   render(<App />)
   expect(await screen.findByText('This feature is unavailable.')).toBeInTheDocument()
   expect(api.get).not.toHaveBeenCalledWith('/admin/actions/runs')
+})
+
+it('keeps notification delivery history available when Actions is unavailable', async () => {
+  vi.mocked(api.get).mockImplementation(async (path: string) => {
+    if (path === '/auth/me') return { id: 'identity', email: 'test@example.com', role: 'admin' }
+    if (path === '/capabilities') return { supportedRoutes: ['/admin/', '/admin/delivery-history'] }
+    if (path.startsWith('/admin/delivery-history/notifications?')) return { items: [], total: 0, page: 1, pages: 1, filters: [] }
+    throw new Error(`Unexpected request ${path}`)
+  })
+  window.history.replaceState({}, '', '/admin/delivery-history')
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><App /></QueryClientProvider>)
+  expect(await screen.findByRole('heading', { name: 'Delivery history' })).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: /Delivery history/i })).toBeInTheDocument()
 })
 
 it.each([

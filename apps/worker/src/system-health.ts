@@ -7,6 +7,7 @@ type Status = 'ok' | 'attention' | 'error' | 'disabled'
 type HealthEnvironment = {
   DB: D1Database
   ENDPOINTS: string
+  OAUTH2_PROVIDERS?: string
   BACKUPS?: Fetcher
   BACKUPS_READY?: string
   FALLBACK_BUCKET?: R2Bucket
@@ -27,7 +28,7 @@ export async function getSystemHealthReport(env: HealthEnvironment, now = Date.n
     database = { status: 'ok', responseMs: Math.max(0, Date.now() - started) }
     const checks = await env.DB.prepare(`SELECT h.endpoint_id, h.interval_minutes, h.last_result_at, r.fingerprint
       FROM http_checks h LEFT JOIN endpoint_registry r ON r.endpoint_id=h.endpoint_id WHERE h.enabled=1`).all<{ endpoint_id: string; interval_minutes: number; last_result_at: number | null; fingerprint: string | null }>()
-    const endpoints = parseEndpoints(env.ENDPOINTS)
+    const endpoints = parseEndpoints(env.ENDPOINTS, env.OAUTH2_PROVIDERS)
     const fingerprints = new Map(await Promise.all([...endpoints].map(async ([id, endpoint]) => [id, await endpointFingerprint(endpoint)] as const)))
     const valid = checks.results.filter(check => check.fingerprint && fingerprints.get(check.endpoint_id) === check.fingerprint)
     const overdue = checks.results.filter(check => !check.fingerprint || fingerprints.get(check.endpoint_id) !== check.fingerprint || !check.last_result_at || now - check.last_result_at > check.interval_minutes * 180_000).length
