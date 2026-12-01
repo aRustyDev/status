@@ -1,7 +1,7 @@
 // Adapts the upstream Actions page and Vault picker to the supported Workers webhook provider.
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Alert, ApiError, ConfirmModal, DataTable, DataTh, EmptyTableRow, ErrorState, LoadingState, ModalFooter, ModalHeader, ModalShell, PageContainer, PageHeader, Switch, useTableSort } from '@better-forge/ui'
+import { Alert, ApiError, ConfirmModal, DataTable, DataTh, EmptyTableRow, ErrorState, LoadingState, ModalFooter, ModalHeader, ModalShell, PageContainer, PageHeader, Switch, formatDateTime, useTableSort } from '@better-forge/ui'
 import { Link } from 'react-router-dom'
 import { deliveryHistoryUrl } from '../deliveryHistoryUrl'
 import { api } from '../api/client'
@@ -13,12 +13,20 @@ type Check = Choice & {componentId:string;configVersion:number}
 type CheckSnapshot = Pick<Check,'id'|'componentId'|'configVersion'>
 type Vault = {id:number;name:string}
 type Secret = {id:number;name:string;type:string}
+type Delivery = {actionId:string;checkId:string;scheduledAt:number;status:string;state:string;updatedAt:number}
+
+const deliveryLabels: Record<string, string> = {
+  pending: 'Pending', executing: 'Executing', completed: 'Completed', unavailable: 'Unavailable', uncertain: 'Uncertain',
+}
 
 export default function CloudflareActions() {
   const capabilities = useCapabilities()
   const qc=useQueryClient(), [editing,setEditing]=useState<Action|'new'|null>(null), [removing,setRemoving]=useState<Action|null>(null)
   const [busy,setBusy]=useState(false), [message,setMessage]=useState('')
+  const historyAvailable=capabilities.supportedRoutes.includes('/admin/delivery-history')
   const actions=useQuery<Action[]>({queryKey:['worker-actions'],queryFn:()=>api.get('/admin/actions')})
+  const deliveries=useQuery<Delivery[]>({queryKey:['worker-action-runs'],queryFn:()=>api.get('/admin/actions/runs'),enabled:!historyAvailable,refetchInterval:30_000})
+  const checks=useQuery<Check[]>({queryKey:['worker-action-checks'],queryFn:()=>api.get('/admin/actions/checks'),enabled:!historyAvailable})
   const destinations = useQuery<Choice[]>({ queryKey: ['worker-action-destinations'], queryFn: () => api.get('/admin/actions/destinations') })
   const { rows, sort } = useTableSort(actions.data ?? [], {
     name: action => action.name,
@@ -28,13 +36,13 @@ export default function CloudflareActions() {
   async function remove() {
     if (!removing) return
     setMessage(''); setBusy(true)
-    try { await api.delete(`/admin/actions/${removing.id}`,{version:removing.version}); setRemoving(null); await qc.invalidateQueries({queryKey:['worker-actions']}) }
+    try { await api.delete(`/admin/actions/${removing.id}`,{version:removing.version}); setRemoving(null); await Promise.all([qc.invalidateQueries({queryKey:['worker-actions']}),qc.invalidateQueries({queryKey:['worker-action-runs']})]) }
     catch { setMessage('Could not delete action. Reload and try again.') }
     finally { setBusy(false) }
   }
   return <PageContainer>
     <PageHeader title="Actions" subtitle="HTTP requests sent when a monitor changes status" actions={<>
-      {capabilities.supportedRoutes.includes('/admin/delivery-history') && <Link to={deliveryHistoryUrl('actions')} className="btn btn-secondary"><span className="material-symbols-outlined" aria-hidden="true">history</span> Run history</Link>}
+      {historyAvailable && <Link to={deliveryHistoryUrl('actions')} className="btn btn-secondary"><span className="material-symbols-outlined" aria-hidden="true">history</span> Run history</Link>}
       <button type="button" className="btn btn-primary" onClick={() => setEditing('new')}><span className="material-symbols-outlined" aria-hidden="true">add</span> Add Action</button>
     </>} />
     <Alert tone="info">Actions send approved HTTPS requests using Vault credentials. Link actions to monitors and configure delays and cooldowns in the monitor editor. Each event is attempted at most once.</Alert>
@@ -65,6 +73,14 @@ export default function CloudflareActions() {
           </tbody>
         </DataTable>
       </div>}
+    {!historyAvailable && <section className="space-y-2" aria-labelledby="recent-action-runs">
+      <h2 id="recent-action-runs" className="font-headline font-bold">Recent action runs</h2>
+      <p className="text-sm">Unavailable actions were not sent. An uncertain outcome means the external system may have acted; inspect it before taking further action.</p>
+      {deliveries.isLoading ? <LoadingState label="Loading action runs…" /> : deliveries.isError ? <ErrorState message="Could not load action runs." onRetry={() => void deliveries.refetch()} /> :
+        deliveries.data?.length === 0 ? <p>No recent action runs.</p> : deliveries.data?.map(delivery => <p key={`${delivery.actionId}-${delivery.checkId}-${delivery.scheduledAt}`} className="text-sm">
+          {actions.data?.find(action => action.id === delivery.actionId)?.name ?? 'Action'} · {checks.data?.find(check => check.id === delivery.checkId)?.name ?? `Monitor ${delivery.checkId}`}: <span>{deliveryLabels[delivery.state] ?? delivery.state}</span>, {delivery.status} · {formatDateTime(delivery.scheduledAt)}
+        </p>)}
+    </section>}
     {editing && <ActionForm action={editing==='new'?null:editing} onClose={()=>setEditing(null)} onSaved={async()=>{setEditing(null);await qc.invalidateQueries({queryKey:['worker-actions']})}} />}
     {removing && <ConfirmModal title="Delete action" message={`Delete "${removing.name}"? Its pending runs and history will also be removed.${message ? ` ${message}` : ''}`} confirmLabel="Delete" pending={busy} pendingLabel="Deleting…" onConfirm={() => void remove()} onCancel={() => { if (!busy) setRemoving(null) }} />}
   </PageContainer>
