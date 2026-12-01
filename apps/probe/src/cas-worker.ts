@@ -1,6 +1,7 @@
 import { endpointFingerprint, parseEndpoints, type Endpoint } from '../../worker/src/endpoint-config'
 import type { MonitorCredentialSnapshot } from '../../worker/src/vault-resolver'
 import { parsePersistedHttpConfig } from './http-monitor'
+import { resolveStorage, StorageConfigurationError } from '../../worker/src/storage/config'
 
 type Environment = { DB: D1Database; ENDPOINTS: string; OAUTH2_PROVIDERS?: string; MONITOR_AUTH_READY?: string; MONITOR_CAS_READY?: string; [binding: string]: unknown }
 class CredentialUnavailable extends Error {}
@@ -103,8 +104,10 @@ export default {
     const timings: Timings = {}
     let response: Response
     try {
+      resolveStorage(env)
       response = await handle(request, env, timings)
     } catch (error) {
+      if (error instanceof StorageConfigurationError) return Response.json({ error: 'Storage unavailable' }, { status: 503 })
       response = new Response(null, { status: 502, headers: { 'x-status-cas-failure': error instanceof CredentialUnavailable ? 'credential' : 'authentication' } })
     }
     const headers = new Headers(response.headers)

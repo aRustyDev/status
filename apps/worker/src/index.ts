@@ -14,9 +14,12 @@ import { actionApi, ActionError } from './actions'
 import { actionEndpoints, type ActionEnvironment } from './actions-runtime'
 import { checkFallback, FallbackConflictError, getFallback, publishFallback, saveFallback } from './static-fallback'
 import { boundedBody, receiptContext, findReceipt, receiptClaim, receiptFinish, ReceiptError, type Receipt, type ReceiptContext } from './idempotency'
+import { resolveStorage, StorageConfigurationError } from './storage/config'
+import { findOrCreateIdentity, type Role, type User } from './storage/d1-identities'
 
 interface Env extends EmailChannelEnv {
   DB: D1Database
+  STATUS_STORAGE_BACKEND?: string
   VAULT_ENCRYPTION_KEY?: string
   MONITOR_AUTH_READY?: string
   MONITOR_OAUTH2_READY?: string
@@ -48,8 +51,6 @@ async function notificationsReady(env: Env): Promise<boolean> {
   return env.CHANNELS_READY === 'true' && (emailReady(env) || (channelEndpoints(env.CHANNEL_ENDPOINTS).size > 0 && await vaultKeyReady(env.DB, env.VAULT_ENCRYPTION_KEY)))
 }
 
-type Role = 'viewer' | 'operator' | 'admin'
-type User = { id: string; issuer: string; subject: string; email: string; role: Role; version: number }
 type Json = Record<string, unknown>
 type Row = Record<string, unknown>
 
@@ -184,11 +185,7 @@ async function accessIdentity(request: Request, env: Env): Promise<AccessIdentit
 async function authenticate(request: Request, env: Env): Promise<User> {
   const identity = await accessIdentity(request, env)
   if (identity.previewBrowser) return { ...identity, id: 'preview-browser', role: 'viewer', version: 1 }
-  const { issuer, subject, email } = identity
-  await env.DB.prepare('INSERT INTO users (id, issuer, subject, email) VALUES (?, ?, ?, ?) ON CONFLICT(issuer, subject) DO UPDATE SET email=excluded.email').bind(id(), issuer, subject, email).run()
-  const user = await env.DB.prepare('SELECT * FROM users WHERE issuer=? AND subject=?').bind(issuer, subject).first<User>()
-  if (!user) throw new Error('User lookup failed')
-  return user
+  return findOrCreateIdentity(env.DB, identity, id())
 }
 function requireRole(user: User, role: Role) {
   if (roles[user.role] < roles[role]) throw new HttpError(403, 'Insufficient role')
@@ -1152,6 +1149,7 @@ async function buildFallbackSnapshot(env: Env, intervalSeconds: number) {
 
 export async function scheduledFallback(env: Env): Promise<void> {
   if (env.FALLBACK_BUCKET && env.FALLBACK_READY === 'true') {
+    resolveStorage(env)
     try { await publishFallback(env.FALLBACK_BUCKET, interval => buildFallbackSnapshot(env, interval), true) }
     catch (error) { if (!(error instanceof FallbackConflictError)) throw error }
   }
@@ -1169,6 +1167,7 @@ export default {
         await accessIdentity(request, env)
         return json({ ok: true })
       }
+      resolveStorage(env)
       const user = await authenticate(request, env)
       if (!['GET','HEAD','OPTIONS'].includes(request.method) && request.headers.get('origin') !== url.origin) throw new HttpError(403,'Invalid request origin')
       if (url.pathname === '/api/v1/bsp/admin/backups' || /^\/api\/v1\/bsp\/admin\/backups\/[a-f0-9]{64}\/(verify|download)$/.test(url.pathname)) {
@@ -1218,6 +1217,7 @@ export default {
       const fallback = new URL('/',url)
       return env.ASSETS.fetch(new Request(fallback,request))
     } catch (error) {
+      if (error instanceof StorageConfigurationError) return json({error:'Storage unavailable'},503)
       if (error instanceof FallbackConflictError) return json({error:'Static fallback changed. Reload and try again.'},409)
       if (error instanceof ActionError) return json({error:error.message},error.status)
       if (error instanceof ChannelError) return json({error:error.message},error.status)
