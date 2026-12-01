@@ -56,6 +56,7 @@ function HistoryTab({ tab }: { tab: Tab }) {
   const notification = tab === 'notifications'
   const statuses = notification ? ['pending', 'sending', 'sent', 'failed'] : ['pending', 'executing', 'completed', 'unavailable', 'uncertain']
   return <section className="space-y-4 pt-2">
+    {!notification && <p className="text-sm">An uncertain outcome may mean the destination acted. Inspect it before taking further action.</p>}
     <div className="flex flex-wrap gap-2">
       <select aria-label="Status" className="input-sig text-sm" value={status} onChange={e => changeFilter(setStatus, e.target.value)}>
         <option value="">All statuses</option>{statuses.map(value => <option key={value} value={value}>{label(value)}</option>)}
