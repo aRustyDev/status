@@ -140,7 +140,7 @@ it.each([
 })
 
 it.each([
-  ['operator', ['/admin/', '/admin/actions']],
+  ['operator', ['/admin/', '/admin/actions', '/admin/delivery-history']],
   ['admin', ['/admin/', '/admin/actions']],
 ])('keeps action delivery history unavailable for %s without its role and capability', async (role, supportedRoutes) => {
   vi.mocked(api.get).mockImplementation(async (path: string) => {
@@ -151,7 +151,7 @@ it.each([
   window.history.replaceState({}, '', '/admin/delivery-history?tab=actions')
   render(<App />)
   expect(await screen.findByText('This feature is unavailable.')).toBeInTheDocument()
-  expect(api.get).not.toHaveBeenCalledWith('/admin/actions/runs')
+  expect(api.get).not.toHaveBeenCalledWith(expect.stringMatching(/^\/admin\/delivery-history\/actions(?:[/?]|$)/))
 })
 
 it('keeps notification delivery history available when Actions is unavailable', async () => {
