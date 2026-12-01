@@ -3069,60 +3069,6 @@
         "contentType": "application/json",
         "body": [
           {
-            "id": 13,
-            "title": "Matrix legacy",
-            "status": "investigating",
-            "impact": "minor",
-            "draft": true,
-            "createdAt": "<time>",
-            "updatedAt": "<time>",
-            "resolvedAt": null,
-            "version": 1,
-            "componentIds": [],
-            "componentNames": {},
-            "updates": [
-              {
-                "incident_id": "<uuid>",
-                "id": 14,
-                "body": "Opening update",
-                "status": "investigating",
-                "postedAt": "<time>",
-                "incidentId": 13
-              }
-            ],
-            "startedAt": "<time>",
-            "autoMonitorId": null,
-            "monitorIds": [],
-            "monitorNames": {}
-          },
-          {
-            "id": 11,
-            "title": "Matrix legacy",
-            "status": "investigating",
-            "impact": "minor",
-            "draft": true,
-            "createdAt": "<time>",
-            "updatedAt": "<time>",
-            "resolvedAt": null,
-            "version": 1,
-            "componentIds": [],
-            "componentNames": {},
-            "updates": [
-              {
-                "incident_id": "<uuid>",
-                "id": 12,
-                "body": "Opening update",
-                "status": "investigating",
-                "postedAt": "<time>",
-                "incidentId": 11
-              }
-            ],
-            "startedAt": "<time>",
-            "autoMonitorId": null,
-            "monitorIds": [],
-            "monitorNames": {}
-          },
-          {
             "id": 3,
             "title": "Published incident",
             "status": "investigating",
@@ -3220,7 +3166,7 @@
             "monitorNames": {}
           }
         ],
-        "rawBody": "[{\"id\":13,\"title\":\"Matrix legacy\",\"status\":\"investigating\",\"impact\":\"minor\",\"draft\":true,\"createdAt\":\"<time>\",\"updatedAt\":\"<time>\",\"resolvedAt\":null,\"version\":1,\"componentIds\":[],\"componentNames\":{},\"updates\":[{\"incident_id\":\"<uuid>\",\"id\":14,\"body\":\"Opening update\",\"status\":\"investigating\",\"postedAt\":\"<time>\",\"incidentId\":13}],\"startedAt\":\"<time>\",\"autoMonitorId\":null,\"monitorIds\":[],\"monitorNames\":{}},{\"id\":11,\"title\":\"Matrix legacy\",\"status\":\"investigating\",\"impact\":\"minor\",\"draft\":true,\"createdAt\":\"<time>\",\"updatedAt\":\"<time>\",\"resolvedAt\":null,\"version\":1,\"componentIds\":[],\"componentNames\":{},\"updates\":[{\"incident_id\":\"<uuid>\",\"id\":12,\"body\":\"Opening update\",\"status\":\"investigating\",\"postedAt\":\"<time>\",\"incidentId\":11}],\"startedAt\":\"<time>\",\"autoMonitorId\":null,\"monitorIds\":[],\"monitorNames\":{}},{\"id\":3,\"title\":\"Published incident\",\"status\":\"investigating\",\"impact\":\"minor\",\"draft\":false,\"createdAt\":\"<time>\",\"updatedAt\":\"<time>\",\"resolvedAt\":null,\"version\":1,\"componentIds\":[\"public\"],\"componentNames\":{\"public\":\"Public service\"},\"updates\":[{\"incident_id\":\"published\",\"id\":7,\"body\":\"Investigating\",\"status\":\"investigating\",\"postedAt\":\"<time>\",\"incidentId\":3}],\"startedAt\":\"<time>\",\"autoMonitorId\":null,\"monitorIds\":[1],\"monitorNames\":{\"1\":\"Public service\"}},{\"id\":6,\"title\":\"No updates\",\"status\":\"investigating\",\"impact\":\"minor\",\"draft\":false,\"createdAt\":\"<time>\",\"updatedAt\":\"<time>\",\"resolvedAt\":null,\"version\":1,\"componentIds\":[\"public\"],\"componentNames\":{\"public\":\"Public service\"},\"updates\":[],\"startedAt\":\"<time>\",\"autoMonitorId\":null,\"monitorIds\":[1],\"monitorNames\":{\"1\":\"Public service\"}},{\"id\":5,\"title\":\"No linked service\",\"status\":\"investigating\",\"impact\":\"minor\",\"draft\":false,\"createdAt\":\"<time>\",\"updatedAt\":\"<time>\",\"resolvedAt\":null,\"version\":1,\"componentIds\":[],\"componentNames\":{},\"updates\":[],\"startedAt\":\"<time>\",\"autoMonitorId\":null,\"monitorIds\":[],\"monitorNames\":{}},{\"id\":4,\"title\":\"Draft incident\",\"status\":\"investigating\",\"impact\":\"minor\",\"draft\":true,\"createdAt\":\"<time>\",\"updatedAt\":\"<time>\",\"resolvedAt\":null,\"version\":1,\"componentIds\":[],\"componentNames\":{},\"updates\":[],\"startedAt\":\"<time>\",\"autoMonitorId\":null,\"monitorIds\":[],\"monitorNames\":{}}]",
+        "rawBody": "[{\"id\":3,\"title\":\"Published incident\",\"status\":\"investigating\",\"impact\":\"minor\",\"draft\":false,\"createdAt\":\"<time>\",\"updatedAt\":\"<time>\",\"resolvedAt\":null,\"version\":1,\"componentIds\":[\"public\"],\"componentNames\":{\"public\":\"Public service\"},\"updates\":[{\"incident_id\":\"published\",\"id\":7,\"body\":\"Investigating\",\"status\":\"investigating\",\"postedAt\":\"<time>\",\"incidentId\":3}],\"startedAt\":\"<time>\",\"autoMonitorId\":null,\"monitorIds\":[1],\"monitorNames\":{\"1\":\"Public service\"}},{\"id\":6,\"title\":\"No updates\",\"status\":\"investigating\",\"impact\":\"minor\",\"draft\":false,\"createdAt\":\"<time>\",\"updatedAt\":\"<time>\",\"resolvedAt\":null,\"version\":1,\"componentIds\":[\"public\"],\"componentNames\":{\"public\":\"Public service\"},\"updates\":[],\"startedAt\":\"<time>\",\"autoMonitorId\":null,\"monitorIds\":[1],\"monitorNames\":{\"1\":\"Public service\"}},{\"id\":5,\"title\":\"No linked service\",\"status\":\"investigating\",\"impact\":\"minor\",\"draft\":false,\"createdAt\":\"<time>\",\"updatedAt\":\"<time>\",\"resolvedAt\":null,\"version\":1,\"componentIds\":[],\"componentNames\":{},\"updates\":[],\"startedAt\":\"<time>\",\"autoMonitorId\":null,\"monitorIds\":[],\"monitorNames\":{}},{\"id\":4,\"title\":\"Draft incident\",\"status\":\"investigating\",\"impact\":\"minor\",\"draft\":true,\"createdAt\":\"<time>\",\"updatedAt\":\"<time>\",\"resolvedAt\":null,\"version\":1,\"componentIds\":[],\"componentNames\":{},\"updates\":[],\"startedAt\":\"<time>\",\"autoMonitorId\":null,\"monitorIds\":[],\"monitorNames\":{}}]",
         "auditDelta": 0,
         "incidentDelta": 0
       },
@@ -3373,10 +3319,10 @@
         "location": null,
         "contentType": "application/json",
         "body": {
-          "id": 15,
+          "id": 11,
           "version": 1
         },
-        "rawBody": "{\"id\":15,\"version\":1}",
+        "rawBody": "{\"id\":11,\"version\":1}",
         "auditDelta": 1,
         "incidentDelta": 1
       },
@@ -3405,62 +3351,8 @@
         "contentType": "application/json",
         "body": [
           {
-            "id": 15,
-            "title": "Matrix bsp",
-            "status": "investigating",
-            "impact": "minor",
-            "draft": true,
-            "createdAt": "<time>",
-            "updatedAt": "<time>",
-            "resolvedAt": null,
-            "version": 1,
-            "componentIds": [],
-            "componentNames": {},
-            "updates": [
-              {
-                "incident_id": "<uuid>",
-                "id": 16,
-                "body": "Opening update",
-                "status": "investigating",
-                "postedAt": "<time>",
-                "incidentId": 15
-              }
-            ],
-            "startedAt": "<time>",
-            "autoMonitorId": null,
-            "monitorIds": [],
-            "monitorNames": {}
-          },
-          {
-            "id": 13,
-            "title": "Matrix legacy",
-            "status": "investigating",
-            "impact": "minor",
-            "draft": true,
-            "createdAt": "<time>",
-            "updatedAt": "<time>",
-            "resolvedAt": null,
-            "version": 1,
-            "componentIds": [],
-            "componentNames": {},
-            "updates": [
-              {
-                "incident_id": "<uuid>",
-                "id": 14,
-                "body": "Opening update",
-                "status": "investigating",
-                "postedAt": "<time>",
-                "incidentId": 13
-              }
-            ],
-            "startedAt": "<time>",
-            "autoMonitorId": null,
-            "monitorIds": [],
-            "monitorNames": {}
-          },
-          {
             "id": 11,
-            "title": "Matrix legacy",
+            "title": "Matrix bsp",
             "status": "investigating",
             "impact": "minor",
             "draft": true,
@@ -3583,7 +3475,7 @@
             "monitorNames": {}
           }
         ],
-        "rawBody": "[{\"id\":15,\"title\":\"Matrix bsp\",\"status\":\"investigating\",\"impact\":\"minor\",\"draft\":true,\"createdAt\":\"<time>\",\"updatedAt\":\"<time>\",\"resolvedAt\":null,\"version\":1,\"componentIds\":[],\"componentNames\":{},\"updates\":[{\"incident_id\":\"<uuid>\",\"id\":16,\"body\":\"Opening update\",\"status\":\"investigating\",\"postedAt\":\"<time>\",\"incidentId\":15}],\"startedAt\":\"<time>\",\"autoMonitorId\":null,\"monitorIds\":[],\"monitorNames\":{}},{\"id\":13,\"title\":\"Matrix legacy\",\"status\":\"investigating\",\"impact\":\"minor\",\"draft\":true,\"createdAt\":\"<time>\",\"updatedAt\":\"<time>\",\"resolvedAt\":null,\"version\":1,\"componentIds\":[],\"componentNames\":{},\"updates\":[{\"incident_id\":\"<uuid>\",\"id\":14,\"body\":\"Opening update\",\"status\":\"investigating\",\"postedAt\":\"<time>\",\"incidentId\":13}],\"startedAt\":\"<time>\",\"autoMonitorId\":null,\"monitorIds\":[],\"monitorNames\":{}},{\"id\":11,\"title\":\"Matrix legacy\",\"status\":\"investigating\",\"impact\":\"minor\",\"draft\":true,\"createdAt\":\"<time>\",\"updatedAt\":\"<time>\",\"resolvedAt\":null,\"version\":1,\"componentIds\":[],\"componentNames\":{},\"updates\":[{\"incident_id\":\"<uuid>\",\"id\":12,\"body\":\"Opening update\",\"status\":\"investigating\",\"postedAt\":\"<time>\",\"incidentId\":11}],\"startedAt\":\"<time>\",\"autoMonitorId\":null,\"monitorIds\":[],\"monitorNames\":{}},{\"id\":3,\"title\":\"Published incident\",\"status\":\"investigating\",\"impact\":\"minor\",\"draft\":false,\"createdAt\":\"<time>\",\"updatedAt\":\"<time>\",\"resolvedAt\":null,\"version\":1,\"componentIds\":[\"public\"],\"componentNames\":{\"public\":\"Public service\"},\"updates\":[{\"incident_id\":\"published\",\"id\":7,\"body\":\"Investigating\",\"status\":\"investigating\",\"postedAt\":\"<time>\",\"incidentId\":3}],\"startedAt\":\"<time>\",\"autoMonitorId\":null,\"monitorIds\":[1],\"monitorNames\":{\"1\":\"Public service\"}},{\"id\":6,\"title\":\"No updates\",\"status\":\"investigating\",\"impact\":\"minor\",\"draft\":false,\"createdAt\":\"<time>\",\"updatedAt\":\"<time>\",\"resolvedAt\":null,\"version\":1,\"componentIds\":[\"public\"],\"componentNames\":{\"public\":\"Public service\"},\"updates\":[],\"startedAt\":\"<time>\",\"autoMonitorId\":null,\"monitorIds\":[1],\"monitorNames\":{\"1\":\"Public service\"}},{\"id\":5,\"title\":\"No linked service\",\"status\":\"investigating\",\"impact\":\"minor\",\"draft\":false,\"createdAt\":\"<time>\",\"updatedAt\":\"<time>\",\"resolvedAt\":null,\"version\":1,\"componentIds\":[],\"componentNames\":{},\"updates\":[],\"startedAt\":\"<time>\",\"autoMonitorId\":null,\"monitorIds\":[],\"monitorNames\":{}},{\"id\":4,\"title\":\"Draft incident\",\"status\":\"investigating\",\"impact\":\"minor\",\"draft\":true,\"createdAt\":\"<time>\",\"updatedAt\":\"<time>\",\"resolvedAt\":null,\"version\":1,\"componentIds\":[],\"componentNames\":{},\"updates\":[],\"startedAt\":\"<time>\",\"autoMonitorId\":null,\"monitorIds\":[],\"monitorNames\":{}}]",
+        "rawBody": "[{\"id\":11,\"title\":\"Matrix bsp\",\"status\":\"investigating\",\"impact\":\"minor\",\"draft\":true,\"createdAt\":\"<time>\",\"updatedAt\":\"<time>\",\"resolvedAt\":null,\"version\":1,\"componentIds\":[],\"componentNames\":{},\"updates\":[{\"incident_id\":\"<uuid>\",\"id\":12,\"body\":\"Opening update\",\"status\":\"investigating\",\"postedAt\":\"<time>\",\"incidentId\":11}],\"startedAt\":\"<time>\",\"autoMonitorId\":null,\"monitorIds\":[],\"monitorNames\":{}},{\"id\":3,\"title\":\"Published incident\",\"status\":\"investigating\",\"impact\":\"minor\",\"draft\":false,\"createdAt\":\"<time>\",\"updatedAt\":\"<time>\",\"resolvedAt\":null,\"version\":1,\"componentIds\":[\"public\"],\"componentNames\":{\"public\":\"Public service\"},\"updates\":[{\"incident_id\":\"published\",\"id\":7,\"body\":\"Investigating\",\"status\":\"investigating\",\"postedAt\":\"<time>\",\"incidentId\":3}],\"startedAt\":\"<time>\",\"autoMonitorId\":null,\"monitorIds\":[1],\"monitorNames\":{\"1\":\"Public service\"}},{\"id\":6,\"title\":\"No updates\",\"status\":\"investigating\",\"impact\":\"minor\",\"draft\":false,\"createdAt\":\"<time>\",\"updatedAt\":\"<time>\",\"resolvedAt\":null,\"version\":1,\"componentIds\":[\"public\"],\"componentNames\":{\"public\":\"Public service\"},\"updates\":[],\"startedAt\":\"<time>\",\"autoMonitorId\":null,\"monitorIds\":[1],\"monitorNames\":{\"1\":\"Public service\"}},{\"id\":5,\"title\":\"No linked service\",\"status\":\"investigating\",\"impact\":\"minor\",\"draft\":false,\"createdAt\":\"<time>\",\"updatedAt\":\"<time>\",\"resolvedAt\":null,\"version\":1,\"componentIds\":[],\"componentNames\":{},\"updates\":[],\"startedAt\":\"<time>\",\"autoMonitorId\":null,\"monitorIds\":[],\"monitorNames\":{}},{\"id\":4,\"title\":\"Draft incident\",\"status\":\"investigating\",\"impact\":\"minor\",\"draft\":true,\"createdAt\":\"<time>\",\"updatedAt\":\"<time>\",\"resolvedAt\":null,\"version\":1,\"componentIds\":[],\"componentNames\":{},\"updates\":[],\"startedAt\":\"<time>\",\"autoMonitorId\":null,\"monitorIds\":[],\"monitorNames\":{}}]",
         "auditDelta": 0,
         "incidentDelta": 0
       }
