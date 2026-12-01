@@ -64,6 +64,9 @@ export default {
     if (url.pathname === '/oauth/token' && request.method === 'POST') {
       const data = await boundedForm(request)
       if (data?.get('grant_type') !== 'client_credentials' || data.get('client_id') !== username || data.get('client_secret') !== password) return new Response(null, { status: 401 })
+      if (env.PREVIEW_OAUTH2_TRACE_FIXTURE === 'true' && data.get('scope') === 'preview-fixture-timeout') {
+        await new Promise(resolve => setTimeout(resolve, 2_500))
+      }
       return Response.json({ access_token: token, token_type: 'Bearer' })
     }
     if (url.pathname === '/cas/v1/tickets' && request.method === 'POST') {

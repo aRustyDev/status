@@ -193,7 +193,7 @@ export async function main(env = process.env) {
         let fixtureSettings = {}
         if (fixture.enabled) {
           const wrappers = await buildTrustedPreviewWrappers({ control, branchDir, dir: temp, fixtureSource, probe: fixture.probe, subscriber: fixture.subscriber })
-          const isolatedFixture = { source: fixtureSource, ...(casSource ? { casSource } : {}), oauth2: fixture.oauth2, probe: fixture.probe, subscriber: fixture.subscriber, expiresAt:fixture.expiresAt, wrappers }
+          const isolatedFixture = { source: fixtureSource, ...(casSource ? { casSource } : {}), oauth2: fixture.oauth2, oauth2Traces: fixture.oauth2Traces, probe: fixture.probe, subscriber: fixture.subscriber, expiresAt:fixture.expiresAt, wrappers }
           fixtureSettings = { databaseOwned: database.owned === true, isolatedFixture }
           {
             const probeName = installation().workerStem(selector, sha) + '-' + manifest.components.probe.suffix
