@@ -2,18 +2,29 @@
 import { readFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 import { endpointFingerprint, parseEndpoints, parseOAuth2Providers, type Endpoint } from '../../worker/src/endpoint-config'
+import { storageBackend } from '../../worker/src/storage/selection'
 
-type Config = { env?: Record<string, { vars?: { ENDPOINTS?: string; OAUTH2_PROVIDERS?: string }; d1_databases?: { binding: string; database_id: string }[]; vpc_services?: { binding: string; service_id: string }[]; services?: { binding: string; service: string; environment?: string; entrypoint?: string }[] }> }
+type Config = { env?: Record<string, { vars?: { ENDPOINTS?: string; OAUTH2_PROVIDERS?: string; STATUS_STORAGE_BACKEND?: string; BACKUPS_READY?: string; DATABASE_ID?: string }; d1_databases?: { binding: string; database_id: string }[]; vpc_services?: { binding: string; service_id: string }[]; services?: { binding: string; service: string; environment?: string; entrypoint?: string }[] }> }
 
 function sqlString(value: string): string { return `'${value.replaceAll("'", "''")}'` }
 
-export async function buildSyncSql(board: Config, probe: Config, environment: string, casWorker?: Config): Promise<string> {
+export async function buildSyncSql(board: Config, probe: Config, environment: string, casWorker?: Config, backupWorker?: Config): Promise<string> {
   const boardEnv = board.env?.[environment]
   const probeEnv = probe.env?.[environment]
   if (!boardEnv || !probeEnv) throw new Error('Environment is missing from one or both configs')
-  const database = (value: typeof boardEnv) => value.d1_databases?.find(binding => binding.binding === 'DB')?.database_id
+  const database = (value: typeof boardEnv) => {
+    const bindings = value.d1_databases?.filter(binding => binding.binding === 'DB') ?? []
+    return bindings.length === 1 ? bindings[0]?.database_id : undefined
+  }
+  for (const worker of [boardEnv, probeEnv, casWorker?.env?.[environment]].filter(value => value !== undefined)) {
+    try { storageBackend(worker.vars?.STATUS_STORAGE_BACKEND) }
+    catch { throw new Error('Worker storage backend must be d1 or omitted') }
+  }
   const id = database(boardEnv)
   if (!id || id.startsWith('REPLACE_') || id !== database(probeEnv)) throw new Error('Worker D1 database IDs must match and be configured')
+  if (boardEnv.vars?.BACKUPS_READY === 'true' && backupWorker?.env?.[environment]?.vars?.DATABASE_ID !== id) {
+    throw new Error('Enabled backup Worker database ID must match the application database')
+  }
   const boardConfig = boardEnv.vars?.ENDPOINTS
   const probeConfig = probeEnv.vars?.ENDPOINTS
   if (!boardConfig?.trim() || !probeConfig?.trim()) throw new Error('Both workers require explicit ENDPOINTS; use [] for an empty catalog')
@@ -65,6 +76,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const board = JSON.parse(readFileSync('apps/worker/wrangler.jsonc', 'utf8')) as Config
   const probe = JSON.parse(readFileSync('apps/probe/wrangler.jsonc', 'utf8')) as Config
   const casWorker = JSON.parse(readFileSync('apps/probe/cas.wrangler.jsonc', 'utf8')) as Config
+  const backupWorker = JSON.parse(readFileSync('apps/backup/wrangler.jsonc', 'utf8')) as Config
   const serviceConfigs = ['api', 'status-api', 'monitoring-api'].map(name => ({
     name,
     config: JSON.parse(readFileSync(`apps/gateway/${name}.wrangler.jsonc`, 'utf8')) as Config,
@@ -75,10 +87,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   }
   for (const service of configured) {
     try {
-      await buildSyncSql(service.config, probe, env, casWorker)
+      await buildSyncSql(service.config, probe, env, casWorker, backupWorker)
     } catch (error) {
       throw new Error(`Gateway API configuration ${service.name} does not match the probe`, { cause: error })
     }
   }
-  process.stdout.write(await buildSyncSql(board, probe, env, casWorker))
+  process.stdout.write(await buildSyncSql(board, probe, env, casWorker, backupWorker))
 }

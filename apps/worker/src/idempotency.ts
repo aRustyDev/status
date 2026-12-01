@@ -9,6 +9,7 @@ export interface ReceiptContext {
   path: string
   body: Record<string, unknown>
 }
+export type ReceiptClaim = Pick<ReceiptContext, 'actor' | 'key' | 'hash' | 'expiresAt'>
 export interface Receipt {
   request_hash: string
   status: number
@@ -74,7 +75,7 @@ export async function receiptContext(request: Request, actor: MutationIdentity):
   return { actor, key, hash, expiresAt: created + TTL, method: request.method, path, body: body as Record<string, unknown> }
 }
 
-export async function findReceipt(db: D1Database, ctx: ReceiptContext): Promise<Receipt | null> {
+export async function findReceipt(db: D1Database, ctx: ReceiptClaim): Promise<Receipt | null> {
   const row = await db.prepare(`SELECT r.request_hash,r.status,r.result_id,r.result_alias,r.result_version,
     u.version AS current_actor_version,u.role AS current_actor_role FROM mutation_receipts r JOIN users u ON u.id=r.actor_id
     WHERE r.actor_id=? AND r.request_key=?`).bind(ctx.actor.id, ctx.key).first<Receipt & {current_actor_version:number;current_actor_role:string}>()
@@ -86,12 +87,12 @@ export async function findReceipt(db: D1Database, ctx: ReceiptContext): Promise<
 }
 
 /** Prefix and suffix run in the same D1 batch as the mutation and its audit. */
-export function receiptClaim(db: D1Database, ctx: ReceiptContext, token: string): D1PreparedStatement {
+export function receiptClaim(db: D1Database, ctx: ReceiptClaim, token: string): D1PreparedStatement {
   return db.prepare(`INSERT INTO mutation_receipts (actor_id,request_key,request_hash,actor_version,attempt_token,status,expires_at)
     VALUES (?,?,?,?,?,0,?)`).bind(ctx.actor.id, ctx.key, ctx.hash, ctx.actor.version, token, ctx.expiresAt)
 }
 
-export function receiptFinish(db: D1Database, ctx: ReceiptContext, token: string, status: number, resultId: string, resultVersion: number,
+export function receiptFinish(db: D1Database, ctx: ReceiptClaim, token: string, status: number, resultId: string, resultVersion: number,
   guardSql: string, guardValues: unknown[], aliasType?: string): D1PreparedStatement {
   const alias = aliasType ? '(SELECT alias FROM entity_aliases WHERE entity_type=? AND entity_id=?)' : 'NULL'
   return db.prepare(`UPDATE mutation_receipts SET status=CASE WHEN EXISTS (${guardSql}) THEN ? ELSE NULL END,

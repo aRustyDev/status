@@ -1,5 +1,5 @@
-import { enqueueTransition } from '../channels-runtime'
-import { enqueueActionTransition } from '../actions-runtime'
+import { enqueueTransition } from './d1-notification-jobs'
+import { enqueueActionTransition } from './d1-action-jobs'
 
 import type { ApprovedEndpoint, Check, Result, SchedulerStorage } from './contract'
 
@@ -92,6 +92,29 @@ export function d1SchedulerStorage(db: D1Database): SchedulerStorage {
     },
     async purgeResultsBefore(timestamp) {
       await db.prepare('DELETE FROM http_check_results WHERE scheduled_at < ?').bind(timestamp).run()
+    },
+    savedCheck(id, version) {
+      return db.prepare('SELECT id,component_id,endpoint_id,interval_minutes,expected_status,config_version,last_scheduled_at,advanced_config FROM http_checks WHERE id=? AND config_version=?')
+        .bind(id, version).first<Check>()
+    },
+    async fingerprint(endpointId) {
+      const row = await db.prepare('SELECT fingerprint FROM endpoint_registry WHERE endpoint_id = ?').bind(endpointId).first<{ fingerprint: string }>()
+      return row?.fingerprint ?? null
+    },
+    async matchesSnapshot(check) {
+      const row = await db.prepare('SELECT endpoint_id, advanced_config FROM http_checks WHERE id=? AND config_version=?')
+        .bind(check.id, check.config_version).first<{ endpoint_id: string; advanced_config: string | null }>()
+      return !!row && row.endpoint_id === check.endpoint_id && row.advanced_config === check.advanced_config
+    },
+    async credentialsCurrent(check, fingerprint, credential, headers) {
+      const basicJoin = credential ? " JOIN vault_secrets v ON v.id=? AND v.vault_id=? AND v.type='userpass' AND v.version=? AND v.nonce=?" : ''
+      const checks = headers.map(() => " AND EXISTS (SELECT 1 FROM vault_secrets s WHERE s.id=? AND s.vault_id=? AND s.type='value' AND s.version=? AND s.nonce=?)").join('')
+      const parameters: (string | number)[] = credential ? [credential.secretId, credential.vaultId, credential.version, credential.nonce] : []
+      parameters.push(check.id, check.config_version, check.endpoint_id, fingerprint)
+      for (const header of headers) parameters.push(header.secretId, header.vaultId, header.version, header.nonce)
+      const row = await db.prepare(`SELECT c.advanced_config AS advanced_config FROM http_checks c JOIN endpoint_registry r ON r.endpoint_id=c.endpoint_id${basicJoin}
+        WHERE c.id=? AND c.config_version=? AND c.endpoint_id=? AND r.fingerprint=?${checks}`).bind(...parameters).first<{ advanced_config: string | null }>()
+      return !!row && row.advanced_config === check.advanced_config
     },
   }
 }

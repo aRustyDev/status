@@ -114,3 +114,26 @@ test('endpoint sync checks CAS Worker database, providers, and private bindings'
   await assert.rejects(buildSyncSql(good, good, 'staging', config('staging-db', [{ ...endpoint, url: 'https://other.test/' }], bindings)), /CAS Worker endpoint list differs/)
   assert.match(await buildSyncSql(good, good, 'staging', good), /INSERT INTO endpoint_registry/)
 })
+
+test('endpoint synchronization validates storage selection and enabled backup target', async () => {
+  const config = (backend?: string, database = 'application-db', backups = 'false') => ({ env: { staging: {
+    vars: { ENDPOINTS: '[]', ...(backend === undefined ? {} : { STATUS_STORAGE_BACKEND: backend }), BACKUPS_READY: backups },
+    d1_databases: [{ binding: 'DB', database_id: database }],
+  } } })
+  const omitted = config()
+  const explicit = config('d1')
+  assert.match(await buildSyncSql(omitted, explicit, 'staging'), /DELETE FROM endpoint_registry/)
+  for (const backend of ['', 'D1', 'postgres']) {
+    await assert.rejects(buildSyncSql(config(backend), omitted, 'staging'), /storage backend/)
+    await assert.rejects(buildSyncSql(omitted, config(backend), 'staging'), /storage backend/)
+    await assert.rejects(buildSyncSql(omitted, omitted, 'staging', config(backend)), /storage backend/)
+  }
+  const duplicate = config()
+  duplicate.env.staging.d1_databases.push({ binding: 'DB', database_id: 'other-db' })
+  await assert.rejects(buildSyncSql(duplicate, omitted, 'staging'), /database IDs/)
+  const withBackup = config(undefined, 'application-db', 'true')
+  const backup = (database: string) => ({ env: { staging: { vars: { DATABASE_ID: database } } } })
+  await assert.rejects(buildSyncSql(withBackup, omitted, 'staging'), /backup Worker database/)
+  await assert.rejects(buildSyncSql(withBackup, omitted, 'staging', undefined, backup('other-db')), /backup Worker database/)
+  assert.match(await buildSyncSql(withBackup, omitted, 'staging', undefined, backup('application-db')), /DELETE FROM endpoint_registry/)
+})

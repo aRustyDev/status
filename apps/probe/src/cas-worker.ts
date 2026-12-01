@@ -9,8 +9,6 @@ class CredentialUnavailable extends Error {}
 type Stage = 'grant' | 'ticket' | 'callback' | 'target'
 type Timings = Partial<Record<Stage, number>>
 
-type SavedCheck = { id: string; endpoint_id: string; expected_status: number; config_version: number; advanced_config: string | null }
-
 async function boundedText(response: Response): Promise<string> {
   if (!response.body) throw new Error('Empty response')
   const reader = response.body.getReader()
@@ -33,7 +31,8 @@ async function handle(request: Request, env: Environment, timings: Timings): Pro
   let input: { checkId?: unknown; checkVersion?: unknown; credential?: unknown }
   try { input = await request.json() as typeof input } catch { throw new CredentialUnavailable() }
   if (!input || Object.keys(input).some(key => !['checkId', 'checkVersion', 'credential'].includes(key)) || typeof input.checkId !== 'string' || !Number.isSafeInteger(input.checkVersion)) throw new CredentialUnavailable()
-  const check = await env.DB.prepare('SELECT id, endpoint_id, expected_status, config_version, advanced_config FROM http_checks WHERE id=? AND config_version=?').bind(input.checkId, input.checkVersion).first<SavedCheck>()
+  const storage = resolveStorage(env)
+  const check = await storage.scheduler.savedCheck(input.checkId, Number(input.checkVersion))
   if (!check?.advanced_config) throw new CredentialUnavailable()
   const endpoints = parseEndpoints(env.ENDPOINTS, env.OAUTH2_PROVIDERS)
   const endpoint = endpoints.get(check.endpoint_id)
@@ -50,11 +49,7 @@ async function handle(request: Request, env: Environment, timings: Timings): Pro
       !Number.isSafeInteger(credential.version) || credential.version < 1 || typeof credential.nonce !== 'string' || !credential.nonce) throw new CredentialUnavailable()
   const signal = AbortSignal.any([request.signal, AbortSignal.timeout(config.timeoutMs ?? 10000)])
   const guard = async () => {
-    const row = await env.DB.prepare(`SELECT c.advanced_config FROM http_checks c JOIN endpoint_registry r ON r.endpoint_id=c.endpoint_id
-      JOIN vault_secrets s ON s.id=? AND s.vault_id=? AND s.type='userpass' AND s.version=? AND s.nonce=?
-      WHERE c.id=? AND c.config_version=? AND c.endpoint_id=? AND r.fingerprint=?`)
-      .bind(credential.secretId, credential.vaultId, credential.version, credential.nonce, check.id, check.config_version, endpoint.id, fingerprint).first<{ advanced_config: string | null }>()
-    if (!row || row.advanced_config !== check.advanced_config) throw new CredentialUnavailable()
+    if (!await storage.scheduler.credentialsCurrent(check!, fingerprint, credential, [])) throw new CredentialUnavailable()
     if (signal.aborted) throw new Error('Timed out')
   }
   const send = async (stage: Stage, target: Endpoint | typeof provider, url: string, options: RequestInit): Promise<Response> => {

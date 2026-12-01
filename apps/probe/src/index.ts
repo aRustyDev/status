@@ -1,6 +1,6 @@
 import { endpointFingerprint, parseEndpoints, type Endpoint } from '../../worker/src/endpoint-config'
 import { evaluateHttpMonitor, isBlockedRedirect, parsePersistedHttpConfig, type HttpMonitorConfig, type HttpMonitorResult } from './http-monitor'
-import { resolveMonitorCredentialSnapshot, resolveMonitorHeaderSnapshots, type MonitorCredentialSnapshot, type ValueCredentialSnapshot } from '../../worker/src/vault-resolver'
+import type { MonitorCredentialSnapshot, ValueCredentialSnapshot } from '../../worker/src/vault-resolver'
 import { channelEndpoints, flushChannelDeliveries } from '../../worker/src/channels-runtime'
 import { emailReady, type EmailChannelEnv } from '../../worker/src/email-channel'
 import { flushActions } from '../../worker/src/actions-runtime'
@@ -88,6 +88,7 @@ async function probe(endpoint: Endpoint, expectedStatus: number, env: Environmen
 // request-supplied secret reference. The approved endpoint is checked again
 // immediately before transmission; responses and errors never include values.
 async function evaluateConfigured(check: Check, config: HttpMonitorConfig, env: Environment, approved: ReadonlyMap<string, Endpoint>, tracing?: Tracing): Promise<HttpMonitorResult> {
+  const storage = resolveStorage(env)
   let authorization: string | undefined
   let credential: MonitorCredentialSnapshot | undefined
   let headerCredentials: Record<string, ValueCredentialSnapshot> = {}
@@ -102,7 +103,7 @@ async function evaluateConfigured(check: Check, config: HttpMonitorConfig, env: 
       const target = approved.get(check.endpoint_id)
       if (!target || new URL(target.url).protocol !== 'https:') return unavailable()
       if (config.auth) {
-        const credentials = await traceStep(tracing, 'monitor.vault', () => resolveMonitorCredentialSnapshot(env.DB, env.VAULT_ENCRYPTION_KEY, check.id, check.config_version))
+        const credentials = await traceStep(tracing, 'monitor.vault', () => storage.credentials.monitor(env.VAULT_ENCRYPTION_KEY, check.id, check.config_version))
         if (!credentials) return unavailable()
         if (config.auth.type === 'basic') {
           if (credentials.username.includes(':')) return unavailable()
@@ -113,7 +114,7 @@ async function evaluateConfigured(check: Check, config: HttpMonitorConfig, env: 
         credential = credentials
       }
       if (Object.keys(config.vaultHeaders ?? {}).length) {
-        const snapshots = await traceStep(tracing, 'monitor.vault_headers', () => resolveMonitorHeaderSnapshots(env.DB, env.VAULT_ENCRYPTION_KEY, check.id, check.config_version))
+        const snapshots = await traceStep(tracing, 'monitor.vault_headers', () => storage.credentials.headers(env.VAULT_ENCRYPTION_KEY, check.id, check.config_version))
         if (!snapshots || Object.keys(snapshots).length !== Object.keys(config.vaultHeaders ?? {}).length) return unavailable()
         const encoder = new TextEncoder()
         for (const snapshot of Object.values(snapshots)) {
@@ -128,8 +129,8 @@ async function evaluateConfigured(check: Check, config: HttpMonitorConfig, env: 
         const total = customValues.reduce((sum, value) => sum + encoder.encode(value).byteLength, 0) + (authorization ? encoder.encode(authorization).byteLength : 0)
         if (total > 8192) return unavailable()
       }
-      const current = await traceStep(tracing, 'monitor.destination_snapshot', () => env.DB.prepare('SELECT endpoint_id, advanced_config FROM http_checks WHERE id=? AND config_version=?').bind(check.id, check.config_version).first<{endpoint_id:string;advanced_config:string | null}>())
-      if (!current || current.endpoint_id !== check.endpoint_id || current.advanced_config !== check.advanced_config) return unavailable()
+      const current = await traceStep(tracing, 'monitor.destination_snapshot', () => storage.scheduler.matchesSnapshot(check))
+      if (!current) return unavailable()
     } catch { return unavailable() }
   }
   const result = await evaluateHttpMonitor(config, {
@@ -141,14 +142,8 @@ async function evaluateConfigured(check: Check, config: HttpMonitorConfig, env: 
         // check and destination before each outbound attempt.
         try {
           const snapshots = Object.values(headerCredentials)
-          const basicJoin = credential ? " JOIN vault_secrets v ON v.id=? AND v.vault_id=? AND v.type='userpass' AND v.version=? AND v.nonce=?" : ''
-          const checks = snapshots.map(() => " AND EXISTS (SELECT 1 FROM vault_secrets s WHERE s.id=? AND s.vault_id=? AND s.type='value' AND s.version=? AND s.nonce=?)").join('')
-          const parameters: (string | number)[] = credential ? [credential.secretId, credential.vaultId, credential.version, credential.nonce] : []
-          parameters.push(check.id, check.config_version, check.endpoint_id, config.registryFingerprint)
-          for (const snapshot of snapshots) parameters.push(snapshot.secretId, snapshot.vaultId, snapshot.version, snapshot.nonce)
-          const active = await env.DB.prepare(`SELECT c.advanced_config AS advanced_config FROM http_checks c JOIN endpoint_registry r ON r.endpoint_id=c.endpoint_id${basicJoin}
-            WHERE c.id=? AND c.config_version=? AND c.endpoint_id=? AND r.fingerprint=?${checks}`).bind(...parameters).first<{advanced_config:string | null}>()
-          if (!active || active.advanced_config !== check.advanced_config) throw new Error('Check changed')
+          const active = await storage.scheduler.credentialsCurrent(check, config.registryFingerprint, credential, snapshots)
+          if (!active) throw new Error('Check changed')
           if (authorization) headers.set('authorization', authorization)
           for (const [name, snapshot] of Object.entries(headerCredentials)) headers.set(name, snapshot.value)
           init = { ...init, headers }
@@ -184,12 +179,7 @@ async function evaluateConfigured(check: Check, config: HttpMonitorConfig, env: 
             headers.set('authorization', `Bearer ${token}`)
             try {
               const snapshots = Object.values(headerCredentials)
-              const checks = snapshots.map(() => " AND EXISTS (SELECT 1 FROM vault_secrets s WHERE s.id=? AND s.vault_id=? AND s.type='value' AND s.version=? AND s.nonce=?)").join('')
-              const parameters: (string | number)[] = [credential.secretId, credential.vaultId, credential.version, credential.nonce, check.id, check.config_version, check.endpoint_id, config.registryFingerprint]
-              for (const snapshot of snapshots) parameters.push(snapshot.secretId, snapshot.vaultId, snapshot.version, snapshot.nonce)
-              const current = await env.DB.prepare(`SELECT c.advanced_config AS advanced_config FROM http_checks c JOIN endpoint_registry r ON r.endpoint_id=c.endpoint_id JOIN vault_secrets v ON v.id=? AND v.vault_id=? AND v.type='userpass' AND v.version=? AND v.nonce=?
-                WHERE c.id=? AND c.config_version=? AND c.endpoint_id=? AND r.fingerprint=?${checks}`).bind(...parameters).first<{advanced_config:string | null}>()
-              if (!current || current.advanced_config !== check.advanced_config) throw new Error('Check changed')
+              if (!await storage.scheduler.credentialsCurrent(check, config.registryFingerprint, credential, snapshots)) throw new Error('Check changed')
             } catch { credentialFault = true; throw new Error('Check unavailable') }
             init = { ...init, headers }
           }
@@ -290,7 +280,8 @@ export async function runChecks(scheduledTime: number, env: Environment, tracing
 
 export default {
   async fetch(request: Request, env: Environment, ctx?: ExecutionContext): Promise<Response> {
-    try { resolveStorage(env) } catch (error) {
+    let storage: ReturnType<typeof resolveStorage>
+    try { storage = resolveStorage(env) } catch (error) {
       if (error instanceof StorageConfigurationError) return Response.json({ error: 'Storage unavailable' }, { status: 503 })
       throw error
     }
@@ -315,15 +306,15 @@ export default {
     if (!input || typeof input !== 'object' || Array.isArray(input)) return Response.json({ error: 'Invalid test request' }, { status: 400 })
     const saved = typeof input.checkId === 'string' && Number.isSafeInteger(input.checkVersion) && Object.keys(input).every(key => ['checkId', 'checkVersion'].includes(key))
     let check: Check | null = null
-    if (saved) check = await env.DB.prepare('SELECT id,endpoint_id,interval_minutes,expected_status,config_version,last_scheduled_at,advanced_config FROM http_checks WHERE id=? AND config_version=?').bind(input.checkId, input.checkVersion).first<Check>()
+    if (saved) check = await storage.scheduler.savedCheck(String(input.checkId), Number(input.checkVersion))
     if (saved && !check) return Response.json({ error: 'Saved check changed or is unavailable' }, { status: 409 })
     if (!saved && (Object.keys(input).some(key => !['endpointId', 'expectedStatus', 'advancedConfig'].includes(key)) || typeof input.endpointId !== 'string' || !Number.isInteger(input.expectedStatus) || Number(input.expectedStatus) < 100 || Number(input.expectedStatus) > 599)) return Response.json({ error: 'Invalid test request' }, { status: 400 })
     const approved = parseEndpoints(env.ENDPOINTS, env.OAUTH2_PROVIDERS)
     const endpoint = approved.get(saved ? check!.endpoint_id : String(input.endpointId))
     if (!endpoint) return Response.json({ error: 'Unknown approved destination' }, { status: 400 })
     const fingerprint = await traceStep(ctx?.tracing, 'monitor.destination', () => endpointFingerprint(endpoint))
-    const registered = await env.DB.prepare('SELECT fingerprint FROM endpoint_registry WHERE endpoint_id = ?').bind(endpoint.id).first<{ fingerprint: string }>()
-    if (!registered || registered.fingerprint !== fingerprint) return Response.json({ error: 'Destination is unavailable' }, { status: 409 })
+    const registered = await storage.scheduler.fingerprint(endpoint.id)
+    if (!registered || registered !== fingerprint) return Response.json({ error: 'Destination is unavailable' }, { status: 409 })
     let settings: unknown = input.advancedConfig ?? { timeoutMs: 5000, attempts: 1 }
     if (saved) { try { settings = check!.advanced_config === null ? { timeoutMs: 5000, attempts: 1 } : JSON.parse(check!.advanced_config) } catch { return Response.json({ error: 'Invalid test settings' }, { status: 400 }) } }
     const expectedStatus = saved ? check!.expected_status : Number(input.expectedStatus)
