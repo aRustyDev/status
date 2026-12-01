@@ -93,6 +93,11 @@ function actionLinkProblem(links: MonitorAction[] | null): string | null {
   return null
 }
 
+function validExpectedStatus(value: string): boolean {
+  const number = Number(value)
+  return /^\d+$/.test(value) && Number.isInteger(number) && number >= 100 && number <= 599
+}
+
 export default function MonitorFormModal({ monitor, initialType = 'https', allTags = [], allGroups = [], onClose, onSaved, cloudflare }: Props) {
   const isEdit = !!monitor
   // The form fields are initialized once; its optimistic revision must come
@@ -110,6 +115,9 @@ export default function MonitorFormModal({ monitor, initialType = 'https', allTa
   const [config, setConfig]           = useState<Record<string, unknown>>(
     cloudflare ? { method: 'GET', expectedStatus: cloudflare.check?.expectedStatus ?? 200, ...cloudflare.check?.advancedConfig } : monitor ? (monitor.config as unknown as Record<string, unknown>) : (defaultConfigs[initialType] as Record<string, unknown>),
   )
+  const [expectedStatusDraft, setExpectedStatusDraft] = useState(String(cloudflare?.check?.expectedStatus ?? 200))
+  const [showExpectedStatusError, setShowExpectedStatusError] = useState(false)
+  const expectedStatusRef = useRef<HTMLInputElement>(null)
   const [retries, setRetries]           = useState(cloudflare?.check ? Number(cloudflare.check.advancedConfig?.attempts ?? 1) : monitor?.retries ?? 1)
   const [failureThreshold, setFailureThreshold]   = useState(monitor?.failureThreshold ?? 1)
   const [recoveryThreshold, setRecoveryThreshold] = useState(monitor?.recoveryThreshold ?? 1)
@@ -228,7 +236,19 @@ export default function MonitorFormModal({ monitor, initialType = 'https', allTa
 
   function updateConfig(key: string, value: unknown) {
     invalidateCloudflareTest()
+    if (cloudflare && key === 'acceptedStatusRanges' && Array.isArray(value) && value.length > 0) {
+      setExpectedStatusDraft(String(config['expectedStatus'] ?? 200))
+      setShowExpectedStatusError(false)
+    }
     setConfig((prev) => ({ ...prev, [key]: value }))
+  }
+
+  function validateExpectedStatus(): boolean {
+    if (!cloudflare || !cloudflare.isAdmin || !endpointId || (Array.isArray(config['acceptedStatusRanges']) && config['acceptedStatusRanges'].length > 0)) return true
+    if (validExpectedStatus(expectedStatusDraft)) return true
+    setShowExpectedStatusError(true)
+    expectedStatusRef.current?.focus()
+    return false
   }
 
   function useExpectedStatus() {
@@ -260,6 +280,7 @@ export default function MonitorFormModal({ monitor, initialType = 'https', allTa
   async function handleTest() {
     if (!isTestable) return
     if (cloudflare) {
+      if (!validateExpectedStatus()) return
       const requestError = requestProblem()
       if (requestError) { setError(requestError); setSidePanel('request'); return }
       const problem = statusRangesProblem((config['acceptedStatusRanges'] as StatusRange[] | undefined) ?? [])
@@ -343,6 +364,7 @@ export default function MonitorFormModal({ monitor, initialType = 'https', allTa
 
     setError('')
     if (cloudflare) {
+      if (!validateExpectedStatus()) return
       setLoading(true)
       try {
         const advanced = cloudflareConfig()
@@ -488,7 +510,7 @@ export default function MonitorFormModal({ monitor, initialType = 'https', allTa
               <Field label="Approved destination"><select value={endpointId} onChange={e => { invalidateCloudflareTest(); setEndpointId(e.target.value); if (e.target.value !== endpointId) setConfig(previous => ({ ...previous, auth: undefined })) }} className="input-sig"><option value="">No check</option>{cloudflare.endpoints.map(endpoint => <option key={endpoint.id} value={endpoint.id}>{endpoint.name}</option>)}</select></Field>
               {endpointId && <>
                 <div className="grid grid-cols-2 gap-3"><Field label="Method"><select value={String(config['method'] ?? 'GET')} onChange={e => updateConfig('method', e.target.value)} className="input-sig"><option>GET</option><option>HEAD</option>{(cloudflare.monitorRequest && cloudflare.endpoints.find(endpoint => endpoint.id === endpointId)?.requestPolicy?.allowPost || config['method'] === 'POST') && <option>POST</option>}</select></Field>
-                <Field label="Expected status"><input type="number" min={100} max={599} required disabled={Array.isArray(config['acceptedStatusRanges']) && config['acceptedStatusRanges'].length > 0} value={Number(config['expectedStatus'] ?? 200)} onChange={e => updateConfig('expectedStatus', Number(e.target.value))} className="input-sig" /></Field></div>
+                <Field label="Expected status" hint="Default: 200. Enter a whole number from 100 to 599." error={showExpectedStatusError ? 'Enter a whole number from 100 to 599.' : undefined}><input ref={expectedStatusRef} type="text" inputMode="numeric" aria-required={!(Array.isArray(config['acceptedStatusRanges']) && config['acceptedStatusRanges'].length > 0)} disabled={Array.isArray(config['acceptedStatusRanges']) && config['acceptedStatusRanges'].length > 0} value={expectedStatusDraft} onChange={e => { const value = e.target.value; setExpectedStatusDraft(value); setShowExpectedStatusError(false); invalidateCloudflareTest(); if (validExpectedStatus(value)) updateConfig('expectedStatus', Number(value)) }} onBlur={() => { if (!validExpectedStatus(expectedStatusDraft)) setShowExpectedStatusError(true) }} className="input-sig" /></Field></div>
                 {Array.isArray(config['acceptedStatusRanges']) && config['acceptedStatusRanges'].length > 0 && <div className="text-sm space-y-2">
                   <p>This check accepts status ranges: {config['acceptedStatusRanges'].map((range: { min: number; max: number }) => `${range.min}–${range.max}`).join(', ')}. The expected status is not used while these ranges are configured.</p>
                   <button type="button" className="btn btn-secondary" onClick={useExpectedStatus}>Use a single expected status</button>
