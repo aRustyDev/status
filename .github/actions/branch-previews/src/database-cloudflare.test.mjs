@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { cloudflareDatabaseAdapter } from './database-cloudflare.mjs'
+import { fixtureRegistryStatements } from './fixture-catalog.mjs'
 
 test('Cloudflare adapter uses the selected database and Wrangler migration directory', async () => {
   const requests = []
@@ -47,4 +48,16 @@ test('fixture initialization rejects shared databases and parameterizes the owne
   await adapter.initializeFixtureRegistry(owned, [row])
   assert.deepEqual(calls[1].body.params, row.params)
   assert.match(calls[1].url, /isolated\/query$/)
+})
+
+test('owned fixture registry accepts the trusted OAuth2 catalog and rejects unsafe IDs', async () => {
+  const calls = []
+  const adapter = cloudflareDatabaseAdapter({ accountId:'account', token:'secret', wrangler:'/test/wrangler', recordDatabase:async () => {},
+    fetcher:async (_url, init) => { calls.push(JSON.parse(init.body)); return { ok:true, json:async () => ({success:true,result:[{success:true,results:[]}]}) } },
+  })
+  const owned={id:'isolated',name:'isolated',owned:true}
+  const rows=fixtureRegistryStatements('status-p-'+'a'.repeat(24)+'-fixture','b'.repeat(40),false,true)
+  await adapter.initializeFixtureRegistry(owned,rows)
+  assert.deepEqual(calls.map(call=>call.params[0]),['preview-monitor','preview-oauth2'])
+  await assert.rejects(adapter.initializeFixtureRegistry(owned,[{...rows[1],params:['preview-oauth2/unsafe',rows[1].params[1]]}]),/Invalid fixture registry entry/)
 })

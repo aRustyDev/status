@@ -15,7 +15,7 @@ type Check = {
   last_scheduled_at: number | null
   advanced_config: string | null
 }
-type Environment = { DB: D1Database; ENDPOINTS: string; VAULT_ENCRYPTION_KEY?: string; MONITOR_AUTH_READY?: string; [binding: string]: unknown } & EmailChannelEnv
+type Environment = { DB: D1Database; ENDPOINTS: string; OAUTH2_PROVIDERS?: string; VAULT_ENCRYPTION_KEY?: string; MONITOR_AUTH_READY?: string; [binding: string]: unknown } & EmailChannelEnv
 type Result = { status: 'up' | 'down'; effectiveStatus: 'up' | 'down' | 'degraded'; httpStatus: number | null; latencyMs: number; completedAt: number; credentialUnavailable?: boolean; reason?: string }
 
 // Attributes are limited to a saved check identity, revision and fixed outcome codes.
@@ -323,7 +323,7 @@ async function saveResult(db: D1Database, check: Check, fingerprint: string, sch
 }
 
 export async function runChecks(scheduledTime: number, env: Environment, tracing?: Tracing): Promise<void> {
-  const approved = parseEndpoints(env.ENDPOINTS)
+  const approved = parseEndpoints(env.ENDPOINTS, env.OAUTH2_PROVIDERS)
   const registry = await env.DB.prepare('SELECT endpoint_id, fingerprint FROM endpoint_registry').all<{endpoint_id:string;fingerprint:string}>()
   const current = new Map(registry.results.map(row => [row.endpoint_id, row.fingerprint]))
   const scheduledAt = Math.floor(scheduledTime / 60_000) * 60_000
@@ -395,7 +395,7 @@ export default {
     if (saved) check = await env.DB.prepare('SELECT id,endpoint_id,interval_minutes,expected_status,config_version,last_scheduled_at,advanced_config FROM http_checks WHERE id=? AND config_version=?').bind(input.checkId, input.checkVersion).first<Check>()
     if (saved && !check) return Response.json({ error: 'Saved check changed or is unavailable' }, { status: 409 })
     if (!saved && (Object.keys(input).some(key => !['endpointId', 'expectedStatus', 'advancedConfig'].includes(key)) || typeof input.endpointId !== 'string' || !Number.isInteger(input.expectedStatus) || Number(input.expectedStatus) < 100 || Number(input.expectedStatus) > 599)) return Response.json({ error: 'Invalid test request' }, { status: 400 })
-    const approved = parseEndpoints(env.ENDPOINTS)
+    const approved = parseEndpoints(env.ENDPOINTS, env.OAUTH2_PROVIDERS)
     const endpoint = approved.get(saved ? check!.endpoint_id : String(input.endpointId))
     if (!endpoint) return Response.json({ error: 'Unknown approved destination' }, { status: 400 })
     const fingerprint = await traceStep(ctx?.tracing, 'monitor.destination', () => endpointFingerprint(endpoint))

@@ -32,6 +32,10 @@ export function AuthSection({ auth, onChange, vaultPicker, cloudflare = false, v
     onChange({ type: t, [t]: { ...(provider ? { providerId: provider.id } : {}), vault: { vaultId: 0, secretId: 0 } } } as unknown as HttpsAuth)
   }
   function unavailable(t: HttpsAuthType) { return cloudflare && (t === 'oauth2' || t === 'cas') && !authProviders?.[t] }
+  function authLabel(type: HttpsAuthType, label: string) {
+    if (!unavailable(type)) return label
+    return `${label} (${type === 'oauth2' ? 'Provider not configured' : 'unavailable'})`
+  }
   function updateBasic(patch: Record<string, unknown>)  { onChange({ ...auth, basic:  { ...(auth.basic  ?? {}), ...patch } } as HttpsAuth) }
   function updateOAuth2(patch: Record<string, unknown>) { onChange({ ...auth, oauth2: { ...(auth.oauth2 ?? {}), ...patch } } as HttpsAuth) }
   function updateCAS(patch: Record<string, unknown>)    { onChange({ ...auth, cas:    { ...(auth.cas    ?? {}), ...patch } } as HttpsAuth) }
@@ -42,14 +46,14 @@ export function AuthSection({ auth, onChange, vaultPicker, cloudflare = false, v
     <div className="space-y-4">
       <div className="flex rounded-lg p-1 gap-1" style={{ background: 'var(--m3-surface-container)', border: '1px solid var(--m3-outline-variant)' }}>
         {AUTH_TYPES.map((at) => (
-          <button key={at.value} type="button" disabled={unavailable(at.value)} title={unavailable(at.value) ? `${at.label} (unavailable)` : at.label} onClick={() => setAuthType(at.value)}
+          <button key={at.value} type="button" disabled={unavailable(at.value)} title={authLabel(at.value, at.label)} onClick={() => setAuthType(at.value)}
             className={`flex-1 text-xs font-medium py-1.5 rounded-md transition-all ${authType === at.value ? 'selection-active' : ''}`}
             style={authType === at.value
               ? { background: 'var(--m3-primary-fixed)', color: 'var(--m3-primary)', border: '1px solid color-mix(in srgb, var(--m3-primary) 25%, transparent)' }
               : { color: 'var(--m3-secondary)', border: '1px solid transparent' }
             }
           >
-            {at.label}{unavailable(at.value) ? ' (unavailable)' : ''}
+            {authLabel(at.value, at.label)}
           </button>
         ))}
       </div>
