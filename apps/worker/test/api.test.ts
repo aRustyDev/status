@@ -12,6 +12,7 @@ import probeWorker from '../../probe/src/index.ts'
 import { endpointFingerprint } from '../src/endpoint-config.ts'
 import { syncGatusCatalog } from '../src/gatus-catalog.ts'
 import { gatusSourceId, type GatusCatalogEntry } from '../src/gatus.ts'
+import { isFallbackPreviewViewer } from '../src/issue14-fallback-preview.ts'
 
 const gateway = 'default' in gatewayModule ? gatewayModule.default as typeof gatewayModule : gatewayModule
 
@@ -239,6 +240,92 @@ test('the preview browser is a read-only viewer on its configured origin through
   assert.equal((await check(token, origin, { ...settings, DEPLOYMENT_ENVIRONMENT: 'production' })).status, 401)
   assert.equal((await check(token, 'https://production.example')).status, 401)
   assert.equal((await check(token, 'http://status.example', { ...settings, PREVIEW_BROWSER_ORIGIN: 'http://status.example' })).status, 401)
+})
+
+test('issue 14 preview viewer sees only the isolated synthetic runs and cannot mutate', async () => {
+  const origin = 'https://status.example', clientId = 'fixture-viewer.access'
+  const selector = 'branch-7c1dbb4aeaae192960d96d83', release = 'b'.repeat(40)
+  const scope = 'd8e1d93c8604972668312e5a916f5a61a8ab8774a4ac10c66413db1b033909dd'
+  const component = 'c1400000-0000-4000-8000-000000000001', check = 'c1400000-0000-4000-8000-000000000002'
+  const action = 'c1400000-0000-4000-8000-000000000003', unavailable = 'c1400000-0000-4000-8000-000000000004', uncertain = 'c1400000-0000-4000-8000-000000000005'
+  const token = await signService(clientId)
+  const verifierBefore = await db.prepare('SELECT 1 FROM vault_key_verifier WHERE id=1').first()
+  let fixtureRequests = 0, actualRunsQueries = 0
+  const tracedDb = {prepare(sql:string) { if (sql.startsWith('SELECT action_id AS actionId,check_id AS checkId')) actualRunsQueries++; return db.prepare(sql) }, batch:(statements:TestStatement[])=>db.batch(statements)}
+  const settings = { ...env, DB:tracedDb, API_SCOPE:'operations', DEPLOYMENT_ENVIRONMENT:'staging', PREVIEW_BROWSER_ORIGIN:origin, PREVIEW_BROWSER_CLIENT_ID:clientId,
+    PREVIEW_SUBSCRIBER_REQUIRED:'true', PREVIEW_SUBSCRIBER_SCOPE:scope, PREVIEW_RELEASE:release,
+    PREVIEW_FIXTURE:{ fetch:async()=>{ fixtureRequests++; throw new Error('Fixture execution forbidden') } },
+    ACTIONS_READY:'true', ACTION_ENDPOINTS:JSON.stringify([{id:'synthetic-disabled',name:'Synthetic',url:'https://example.invalid'}]), VAULT_ENCRYPTION_KEY:'00'.repeat(32) }
+  const api = {fetch:(req:Request)=>worker.fetch(req, settings as never)}
+  const target = { API:api, STATUS_API:api, MONITORING_API:api, STATUS_UI:env.ASSETS, ADMIN_UI:env.ASSETS, PREVIEW_SELECTOR:selector, PREVIEW_RELEASE:release }
+  const baseline = {
+    API:{fetch:(req:Request)=>worker.fetch(req, {...settings, DB:{prepare(){throw new Error('Baseline database accessed')}}} as never)},
+    PREVIEW_DISPATCHER:{fetch:async(req:Request)=>{
+      const headers = new Headers(req.headers); headers.set('X-Status-Preview-Release',release)
+      const response = await gateway.fetch(new Request(req,{headers}),target as never)
+      const responseHeaders = new Headers(response.headers); responseHeaders.set('X-Status-Preview-Commit',release)
+      return new Response(response.body,{status:response.status,headers:responseHeaders})
+    }},
+  }
+  const req = (path:string, method='GET', additional:Record<string,string>={}) => new Request(origin + path, {method,headers:{
+    'Cf-Access-Jwt-Assertion':token,'CF-Access-Client-Secret':'fixture-secret','CF-Access-Client-Id':clientId,'X-Status-Preview':selector,...additional,
+  }})
+  const scopedRequest = req('/api/v1/bsp/admin/actions','GET',{'X-Status-Preview-Release':release})
+  const viewer = {id:'preview-browser',email:'preview-browser@automation.invalid',version:1,role:'viewer',previewBrowser:true as const}
+  for (const now of [1796155200000, 1796191199999]) assert.equal(isFallbackPreviewViewer(settings as never,viewer,scopedRequest,now),true)
+  for (const now of [1796155199999, 1796191200000, Number.NaN, Number.POSITIVE_INFINITY]) assert.equal(isFallbackPreviewViewer(settings as never,viewer,scopedRequest,now),false)
+  const realNow = Date.now
+  Date.now = () => 1796158800000
+  try {
+    await db.prepare("INSERT INTO components(id,name,updated_at) VALUES(?, 'ISS14 fallback synthetic monitor',1), ('other-component','Private monitor',1)").bind(component).run()
+    await db.prepare("INSERT INTO http_checks(id,component_id,endpoint_id,enabled,interval_minutes,expected_status) VALUES(?,?,'synthetic-disabled',0,1,200),('other-check','other-component','private',0,1,200)").bind(check,component).run()
+    await db.prepare("INSERT INTO worker_actions(id,name,endpoint_id,endpoint_fingerprint,vault_id,secret_id,trigger_status,enabled,created_at,updated_at) VALUES(?,'ISS14 fallback synthetic action','synthetic-disabled','synthetic-disabled',0,0,'all',0,1,1),('other-action','Private action','private','private',0,0,'all',0,1,1)").bind(action).run()
+    await db.prepare("INSERT INTO worker_action_outbox(id,action_id,action_version,check_id,check_version,scheduled_at,status,state,created_at,updated_at) VALUES(?,?,1,?,1,100,'down','unavailable',1,1),(?,?,1,?,1,101,'down','uncertain',2,2),('other-run','other-action',1,'other-check',1,102,'down','uncertain',3,3)").bind(unavailable,action,check,uncertain,action,check).run()
+    await db.prepare('DROP TABLE notification_attempts').run()
+    const fetch = (path:string, method='GET') => gateway.fetch(req(path,method),baseline as never)
+    assert.equal((await fetch('/admin/actions')).status,200)
+    assert.equal((await fetch('/admin/assets/test.js')).status,200)
+    assert.equal((await fetch('/admin/users')).status,403)
+    const identity = await (await fetch('/api/v1/auth/me')).json() as {role:string;previewActionRuns?:boolean}
+    assert.deepEqual({role:identity.role,previewActionRuns:identity.previewActionRuns},{role:'viewer',previewActionRuns:true})
+    const caps = await (await fetch('/api/v1/bsp/capabilities')).json() as {supportedRoutes:string[]}
+    assert.equal(caps.supportedRoutes.includes('/admin/delivery-history'),false)
+    assert.equal(caps.supportedRoutes.includes('/admin/actions'),true)
+    for (const [route, expected] of [['actions','ISS14 fallback synthetic action'],['actions/checks','ISS14 fallback synthetic monitor'],['actions/runs','uncertain']] as const) {
+      const response = await fetch(`/api/v1/bsp/admin/${route}`)
+      assert.equal(response.status,200,route)
+      const payload = JSON.stringify(await response.json())
+      assert.ok(payload.includes(expected),route)
+      assert.ok(!payload.includes('Private'),route)
+      assert.ok(!payload.includes('other-'),route)
+      if (route === 'actions/runs') assert.ok(payload.includes('unavailable'))
+    }
+    for (const method of ['POST','PATCH','DELETE']) {
+      assert.equal((await fetch('/api/v1/bsp/admin/actions',method)).status,403)
+      assert.equal((await fetch(`/api/v1/bsp/admin/actions/${action}`,method)).status,403)
+    }
+    for (const config of [{PREVIEW_SUBSCRIBER_SCOPE:'bad'},{PREVIEW_SUBSCRIBER_REQUIRED:'false'},{PREVIEW_FIXTURE:undefined},{API_SCOPE:'status'},{DEPLOYMENT_ENVIRONMENT:'production'}]) {
+      const response = await worker.fetch(req('/api/v1/bsp/admin/actions','GET',{'X-Status-Preview-Release':release}),{...settings,...config} as never)
+      assert.notEqual(response.status,200)
+    }
+    for (const headers of [{'X-Status-Preview-Release':'a'.repeat(40)},{'X-Status-Preview-Release':release,'X-Status-Preview':'branch-'+'a'.repeat(24)}]) {
+      const response = await worker.fetch(req('/api/v1/bsp/admin/actions','GET',headers),settings as never)
+      assert.equal(response.status,403)
+    }
+    await db.prepare('UPDATE worker_actions SET enabled=1 WHERE id=?').bind(action).run()
+    assert.deepEqual(await (await fetch('/api/v1/bsp/admin/actions/runs')).json(),[])
+    await db.prepare('UPDATE worker_actions SET enabled=0 WHERE id=?').bind(action).run()
+    assert.equal(fixtureRequests,0)
+    assert.ok(actualRunsQueries >= 1, 'The real Action runs API was queried')
+  } finally {
+    Date.now = realNow
+    await db.prepare('DELETE FROM worker_action_outbox WHERE id IN (?,?,?)').bind(unavailable,uncertain,'other-run').run()
+    await db.prepare('DELETE FROM worker_actions WHERE id IN (?,?)').bind(action,'other-action').run()
+    await db.prepare('DELETE FROM http_checks WHERE id IN (?,?)').bind(check,'other-check').run()
+    await db.prepare('DELETE FROM components WHERE id IN (?,?)').bind(component,'other-component').run()
+    await db.prepare("CREATE TABLE IF NOT EXISTS notification_attempts (delivery_id TEXT NOT NULL REFERENCES notification_outbox(id) ON DELETE CASCADE, attempt_number INTEGER NOT NULL, completed_at INTEGER NOT NULL, result TEXT NOT NULL CHECK (result IN ('sent','delivery_failed','unavailable')), PRIMARY KEY (delivery_id, attempt_number))").run()
+    if (!verifierBefore) await db.prepare('DELETE FROM vault_key_verifier WHERE id=1 AND NOT EXISTS (SELECT 1 FROM vault_secrets)').run()
+  }
 })
 
 test('gateway checks authenticated preview navigation and API requests without touching baseline D1', async () => {

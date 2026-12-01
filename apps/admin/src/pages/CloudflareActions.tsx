@@ -19,7 +19,7 @@ const deliveryLabels: Record<string, string> = {
   pending: 'Pending', executing: 'Executing', completed: 'Completed', unavailable: 'Unavailable', uncertain: 'Uncertain',
 }
 
-export default function CloudflareActions() {
+export default function CloudflareActions({readOnly=false}: {readOnly?:boolean}) {
   const capabilities = useCapabilities()
   const qc=useQueryClient(), [editing,setEditing]=useState<Action|'new'|null>(null), [removing,setRemoving]=useState<Action|null>(null)
   const [busy,setBusy]=useState(false), [message,setMessage]=useState('')
@@ -43,7 +43,7 @@ export default function CloudflareActions() {
   return <PageContainer>
     <PageHeader title="Actions" subtitle="HTTP requests sent when a monitor changes status" actions={<>
       {historyAvailable && <Link to={deliveryHistoryUrl('actions')} className="btn btn-secondary"><span className="material-symbols-outlined" aria-hidden="true">history</span> Run history</Link>}
-      <button type="button" className="btn btn-primary" onClick={() => setEditing('new')}><span className="material-symbols-outlined" aria-hidden="true">add</span> Add Action</button>
+      <button type="button" className="btn btn-primary" disabled={readOnly} onClick={() => setEditing('new')}><span className="material-symbols-outlined" aria-hidden="true">add</span> Add Action</button>
     </>} />
     <Alert tone="info">Actions send approved HTTPS requests using Vault credentials. Link actions to monitors and configure delays and cooldowns in the monitor editor. Each event is attempted at most once.</Alert>
     {message && !removing && <p role="alert">{message}</p>}
@@ -66,8 +66,8 @@ export default function CloudflareActions() {
               <td className="px-4 py-3">{action.checkIds.length}</td>
               <td className="px-4 py-3">{action.enabled ? 'Enabled' : 'Disabled'}</td>
               <td className="px-4 py-3 text-right"><div className="flex justify-end gap-2">
-                <button type="button" className="btn btn-secondary btn-sm" onClick={() => setEditing(action)}>Edit</button>
-                <button type="button" className="btn-icon" aria-label={`Delete action ${action.name}`} onClick={() => { setMessage(''); setRemoving(action) }}>×</button>
+                <button type="button" className="btn btn-secondary btn-sm" disabled={readOnly} onClick={() => setEditing(action)}>Edit</button>
+                <button type="button" className="btn-icon" disabled={readOnly} aria-label={`Delete action ${action.name}`} onClick={() => { setMessage(''); setRemoving(action) }}>×</button>
               </div></td>
             </tr>)}
           </tbody>

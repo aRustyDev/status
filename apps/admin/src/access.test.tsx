@@ -167,6 +167,25 @@ it('keeps notification delivery history available when Actions is unavailable', 
   expect(screen.getByRole('link', { name: /Delivery history/i })).toBeInTheDocument()
 })
 
+it('opens the isolated viewer Actions fallback without enabling mutations', async () => {
+  vi.mocked(api.get).mockImplementation(async (path: string) => {
+    if (path === '/auth/me') return { id:'preview-browser', email:'preview-browser@automation.invalid', role:'viewer', previewActionRuns:true }
+    if (path === '/capabilities') return { supportedRoutes:['/admin/','/admin/actions'] }
+    if (path === '/admin/actions') return [{id:'action',name:'Synthetic Action',endpointId:'synthetic',triggerStatus:'down',vaultId:0,secretId:0,enabled:0,version:1,checkIds:[]}]
+    if (path === '/admin/actions/checks') return [{id:'check',name:'Synthetic Monitor',componentId:'component',configVersion:1}]
+    if (path === '/admin/actions/runs') return [{actionId:'action',checkId:'check',scheduledAt:1700000000000,status:'down',state:'unavailable',updatedAt:1700000000000}]
+    if (path === '/admin/actions/destinations') return []
+    throw new Error(`Unexpected request ${path}`)
+  })
+  window.history.replaceState({}, '', '/admin/actions')
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions:{queries:{retry:false}} })}><App /></QueryClientProvider>)
+  expect(await screen.findByText('Unavailable')).toBeInTheDocument()
+  expect(screen.getByRole('button',{name:'Add Action'})).toBeDisabled()
+  expect(screen.getByRole('button',{name:'Edit'})).toBeDisabled()
+  expect(screen.getByRole('button',{name:'Delete action Synthetic Action'})).toBeDisabled()
+  await waitFor(() => expect(screen.getByText('Unavailable').closest('p')).toHaveTextContent('Synthetic Monitor'))
+})
+
 it.each([
   ['operator', ['/admin/', '/admin/users']],
   ['admin', ['/admin/']],

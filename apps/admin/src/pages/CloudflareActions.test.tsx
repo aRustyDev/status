@@ -10,7 +10,7 @@ import { MemoryRouter } from 'react-router-dom'
 vi.mock('../api/client',()=>({api:{get:vi.fn(),post:vi.fn(),patch:vi.fn(),delete:vi.fn()}}))
 const checkId='00000000-0000-4000-8000-000000000001'
 const action={id:'00000000-0000-4000-8000-000000000002',name:'Recover',endpointId:'approved',vaultId:1,secretId:2,enabled:1,version:3,checkIds:[checkId],triggerStatus:'down'}
-function setup(client=new QueryClient({defaultOptions:{queries:{retry:false}}}), capabilities: Capabilities={supportedRoutes:['/admin/delivery-history']}){render(<MemoryRouter><QueryClientProvider client={client}><CapabilitiesContext.Provider value={capabilities}><CloudflareActions /></CapabilitiesContext.Provider></QueryClientProvider></MemoryRouter>);return userEvent.setup()}
+function setup(client=new QueryClient({defaultOptions:{queries:{retry:false}}}), capabilities: Capabilities={supportedRoutes:['/admin/delivery-history']}, readOnly=false){render(<MemoryRouter><QueryClientProvider client={client}><CapabilitiesContext.Provider value={capabilities}><CloudflareActions readOnly={readOnly} /></CapabilitiesContext.Provider></QueryClientProvider></MemoryRouter>);return userEvent.setup()}
 beforeEach(()=>{
  vi.resetAllMocks()
  vi.mocked(api.get).mockImplementation(async path=>{
@@ -23,6 +23,24 @@ beforeEach(()=>{
  })
 })
 describe('Cloudflare actions',()=>{
+ it('shows the fallback while disabling all Action mutations for the isolated viewer',async()=>{
+  vi.mocked(api.get).mockImplementation(async path=>{
+   if(path==='/admin/actions') return [action]
+   if(path==='/admin/actions/runs') return [{actionId:action.id,checkId,scheduledAt:1700000000000,status:'down',state:'uncertain',updatedAt:1700000000000}]
+   return []
+  })
+  const user=setup(undefined,{supportedRoutes:[]},true)
+  expect(await screen.findByText('Uncertain')).toBeInTheDocument()
+  for(const name of ['Add Action','Edit','Delete action Recover']) {
+   const button=screen.getByRole('button',{name})
+   expect(button).toBeDisabled()
+   await user.click(button)
+  }
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  expect(api.post).not.toHaveBeenCalled()
+  expect(api.patch).not.toHaveBeenCalled()
+  expect(api.delete).not.toHaveBeenCalled()
+ })
  it('saves only a Vault reference, approved target and monitor trigger',async()=>{
   const user=setup();await user.click(await screen.findByRole('button',{name:'Add Action'}));const form=screen.getByRole('dialog')
   await user.type(within(form).getByLabelText('Action name'),'Recover service')

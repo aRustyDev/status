@@ -14,8 +14,14 @@ import { actionApi, ActionError } from './actions'
 import { actionEndpoints, type ActionEnvironment } from './actions-runtime'
 import { checkFallback, FallbackConflictError, getFallback, publishFallback, saveFallback } from './static-fallback'
 import { boundedBody, receiptContext, findReceipt, receiptClaim, receiptFinish, ReceiptError, type Receipt, type ReceiptContext } from './idempotency'
+import { fallbackPreviewRead, isFallbackPreviewViewer } from './issue14-fallback-preview'
 
 interface Env extends EmailChannelEnv {
+  API_SCOPE?: string
+  PREVIEW_SUBSCRIBER_REQUIRED?: string
+  PREVIEW_SUBSCRIBER_SCOPE?: string
+  PREVIEW_RELEASE?: string
+  PREVIEW_FIXTURE?: Fetcher
   DB: D1Database
   VAULT_ENCRYPTION_KEY?: string
   MONITOR_AUTH_READY?: string
@@ -49,7 +55,7 @@ async function notificationsReady(env: Env): Promise<boolean> {
 }
 
 type Role = 'viewer' | 'operator' | 'admin'
-type User = { id: string; issuer: string; subject: string; email: string; role: Role; version: number }
+type User = { id: string; issuer: string; subject: string; email: string; role: Role; version: number; previewBrowser?: true }
 type Json = Record<string, unknown>
 type Row = Record<string, unknown>
 
@@ -403,7 +409,7 @@ function approvedEndpoints(env: Env): Endpoint[] {
 async function api(request: Request, env: Env, user: User, path: string, receipt: ReceiptContext | null = null): Promise<Response> {
   const method = request.method
   const db = env.DB
-  if (path === '/api/v1/auth/me' && method === 'GET') return json({ id: user.id, email: user.email, role: user.role, version: user.version, serverTime: Date.now() })
+  if (path === '/api/v1/auth/me' && method === 'GET') return json({ id: user.id, email: user.email, role: user.role, version: user.version, serverTime: Date.now(), ...(isFallbackPreviewViewer(env, user, request) ? { previewActionRuns: true } : {}) })
   if (path.startsWith('/api/v1/public/') && method === 'GET') {
     if (path === '/api/v1/public/incidents') return json(await listIncidents(db, false))
     if (path === '/api/v1/public/maintenances') return json(await listMaintenance(db, false))
@@ -708,6 +714,8 @@ async function bspApi(request: Request, env: Env, user: User, path: string, rece
     return deliveryHistoryApi(request, env, user, route)
   }
   if (route === '/admin/actions' || route.startsWith('/admin/actions/')) {
+    const preview = await fallbackPreviewRead(env, user, request, route)
+    if (preview) return preview
     requireRole(user, 'admin')
     if (env.ACTIONS_READY !== 'true' || !actionEndpoints(env.ACTION_ENDPOINTS).size || !await vaultKeyReady(db, env.VAULT_ENCRYPTION_KEY)) throw new HttpError(503, 'Actions are unavailable')
     try { return await actionApi(request, env as unknown as ActionEnvironment, user, route) }
@@ -1017,7 +1025,7 @@ async function bspApi(request: Request, env: Env, user: User, path: string, rece
     if (!saved) throw new Error('Missing mutation receipt')
     return json({ id: saved.result_alias, version: saved.result_version }, saved.status)
   }
-  if (route === '/auth/me' && method === 'GET') return json({ id: user.id, email: user.email, role: user.role, version: user.version, serverTime: Date.now() })
+  if (route === '/auth/me' && method === 'GET') return json({ id: user.id, email: user.email, role: user.role, version: user.version, serverTime: Date.now(), ...(isFallbackPreviewViewer(env, user, request) ? { previewActionRuns: true } : {}) })
   if (route === '/capabilities' && method === 'GET') {
     const vaultAvailable = await vaultKeyReady(db, env.VAULT_ENCRYPTION_KEY)
     const notificationsAvailable = await notificationsReady(env)

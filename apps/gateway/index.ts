@@ -75,14 +75,17 @@ async function route(request: Request, env: Env): Promise<Response> {
 
     const identity = await env.API.fetch(identityRequest('/api/v1/auth/me', request))
     if (!identity.ok) return identity
-    const user = await identity.json<{ role: string }>()
+    const user = await identity.json<{ id: string; role: string; previewActionRuns?: boolean }>()
 
     if (url.pathname === '/admin') {
       url.pathname = '/admin/'
       return Response.redirect(url.toString(), 308)
     }
     if (url.pathname.startsWith('/admin/')) {
-      if (user.role !== 'operator' && user.role !== 'admin') {
+      const fixturePage = request.method === 'GET' && env.PREVIEW_SELECTOR === 'branch-7c1dbb4aeaae192960d96d83' &&
+        user.id === 'preview-browser' && user.role === 'viewer' && user.previewActionRuns === true &&
+        (url.pathname === '/admin/actions' || url.pathname.startsWith('/admin/assets/') || url.pathname === '/admin/icon.png')
+      if (user.role !== 'operator' && user.role !== 'admin' && !fixturePage) {
         return Response.json({ error: 'Insufficient role' }, { status: 403 })
       }
       if (env.UI_MODE === 'legacy' && !url.pathname.startsWith('/admin/assets/')) {
