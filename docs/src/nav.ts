@@ -66,7 +66,10 @@ const SECTIONS: { label: string; items: { slug: string; label?: string }[] }[] =
   },
   {
     label: 'Contribute',
-    items: [{ slug: 'development', label: 'Development' }],
+    items: [
+      { slug: 'development', label: 'Development' },
+      { slug: 'compatibility-fixtures', label: 'Compatibility fixtures' },
+    ],
   },
   {
     label: 'Releases',
