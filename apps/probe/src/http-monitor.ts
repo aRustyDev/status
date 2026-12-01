@@ -309,7 +309,7 @@ async function oneAttempt(config: HttpMonitorConfig, endpoint: Endpoint, env: Ht
     })()
     return await Promise.race([work, deadline])
   } catch {
-    return { status: 'down', responseMs: Math.max(0, Date.now() - start), httpStatus: null, reasons: [controller.signal.aborted ? CODES.timeout : CODES.network] }
+    return { status: 'down', responseMs: Math.max(0, Date.now() - start), httpStatus: response?.status ?? null, reasons: [controller.signal.aborted ? CODES.timeout : CODES.network] }
   } finally {
     clearTimeout(timer)
     if (response?.body && !response.body.locked) void response.body.cancel().catch(() => undefined)

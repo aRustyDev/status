@@ -416,7 +416,13 @@ export default {
         return binding.fetch(url, init) as Promise<Response>
       },
     })
-    const steps = [{ label: result.status === 'up' ? 'HTTP check passed' : result.status === 'degraded' ? 'HTTP check degraded' : 'HTTP check failed', status: result.status === 'up' ? 'ok' : 'error', detail: result.reasons.join(', ') || (result.httpStatus === null ? undefined : `HTTP ${result.httpStatus}`), durationMs: result.responseMs ?? undefined }]
+    const expected = config.acceptedStatusRanges
+      ? `Expected HTTP range ${config.acceptedStatusRanges.map(range => `${range.min}–${range.max}`).join(', ')}`
+      : `Expected HTTP ${expectedStatus}`
+    const steps = [
+      { label: result.status === 'up' ? 'HTTP check passed' : result.status === 'degraded' ? 'HTTP check degraded' : 'HTTP check failed', status: result.status === 'up' ? 'ok' : 'error', detail: result.reasons.join(', ') || undefined, durationMs: result.responseMs ?? undefined },
+      { label: result.httpStatus === null ? 'No HTTP status received' : `Response: HTTP ${result.httpStatus}`, status: result.httpStatus !== null && !result.reasons.includes('unexpected_status') && !result.reasons.includes('redirect_blocked') ? 'ok' : 'error', detail: expected },
+    ]
     return Response.json({ overall: result.status === 'up' ? 'ok' : 'error', steps, totalMs: Date.now() - startedAt })
   },
   async scheduled(controller: ScheduledController, env: Environment, ctx?: ExecutionContext): Promise<void> {
