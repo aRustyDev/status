@@ -419,9 +419,15 @@ export default {
     const expected = config.acceptedStatusRanges
       ? `Expected HTTP range ${config.acceptedStatusRanges.map(range => `${range.min}–${range.max}`).join(', ')}`
       : `Expected HTTP ${expectedStatus}`
+    const { previousResponse } = result
+    const response = previousResponse ?? result
+    const statusLabel = previousResponse
+      ? `Response on attempt ${previousResponse.attempt}: HTTP ${previousResponse.httpStatus}`
+      : result.httpStatus === null ? 'No HTTP status received' : `Response: HTTP ${result.httpStatus}`
     const steps = [
       { label: result.status === 'up' ? 'HTTP check passed' : result.status === 'degraded' ? 'HTTP check degraded' : 'HTTP check failed', status: result.status === 'up' ? 'ok' : 'error', detail: result.reasons.join(', ') || undefined, durationMs: result.responseMs ?? undefined },
-      { label: result.httpStatus === null ? 'No HTTP status received' : `Response: HTTP ${result.httpStatus}`, status: result.httpStatus !== null && !result.reasons.includes('unexpected_status') && !result.reasons.includes('redirect_blocked') ? 'ok' : 'error', detail: expected },
+      ...(previousResponse ? [{ label: 'No HTTP status received on final attempt', status: 'error' }] : []),
+      { label: statusLabel, status: response.httpStatus !== null && !response.reasons.includes('unexpected_status') && !response.reasons.includes('redirect_blocked') ? 'ok' : 'error', detail: expected },
     ]
     return Response.json({ overall: result.status === 'up' ? 'ok' : 'error', steps, totalMs: Date.now() - startedAt })
   },

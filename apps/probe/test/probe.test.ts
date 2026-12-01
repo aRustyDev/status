@@ -94,6 +94,30 @@ test('test diagnostics report actual and expected HTTP statuses', async () => {
   }
 })
 
+test('draft and saved tests retain an HTTP response when the final retry gets none', async () => {
+  const { sqlite, env } = fixture()
+  const advancedConfig = { timeoutMs: 1000, attempts: 2 }
+  sqlite.prepare('UPDATE http_checks SET advanced_config=? WHERE id=?').run(JSON.stringify(advancedConfig), 'check-0')
+  const checkVersion = Number(sqlite.prepare('SELECT config_version FROM http_checks WHERE id=?').get('check-0')?.config_version)
+  for (const payload of [{ endpointId: 'endpoint-0', expectedStatus: 200, advancedConfig }, { checkId: 'check-0', checkVersion }]) {
+    let attempts = 0
+    globalThis.fetch = async () => {
+      if (++attempts === 1) return new Response(null, { status: 503 })
+      throw new Error('private transport error')
+    }
+    const request = new Request('https://probe.internal/test', { method: 'POST', body: JSON.stringify(payload) })
+    const result = await (await worker.fetch(request, env as never)).json() as { overall: string; steps: { label: string; status: string; detail?: string }[] }
+    assert.equal(attempts, 2)
+    assert.equal(result.overall, 'error')
+    assert.equal(result.steps[0]?.detail, 'request_failed')
+    assert.deepEqual(result.steps.slice(1), [
+      { label: 'No HTTP status received on final attempt', status: 'error' },
+      { label: 'Response on attempt 1: HTTP 503', status: 'error', detail: 'Expected HTTP 200' },
+    ])
+  }
+  sqlite.close()
+})
+
 test('saved tests report a blocked redirect with the configured expectation', async () => {
   const { sqlite, env } = fixture()
   sqlite.prepare('UPDATE http_checks SET expected_status=302 WHERE id=?').run('check-0')
