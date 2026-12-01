@@ -1,4 +1,5 @@
-import { findReceipt, receiptClaim, receiptFinish, ReceiptError, type Receipt, type ReceiptClaim } from '../idempotency'
+import { ReceiptError, type Receipt, type ReceiptClaim } from '../idempotency'
+import { findReceipt, receiptClaim, receiptFinish } from './d1-idempotency'
 
 type Mutation = {
   statements: D1PreparedStatement[]

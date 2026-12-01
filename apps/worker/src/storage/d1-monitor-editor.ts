@@ -1,4 +1,5 @@
-import { ReceiptError, findReceipt } from '../idempotency'
+import { ReceiptError } from '../idempotency'
+import { findReceipt } from './d1-idempotency'
 import type { EditorMutation } from './contract'
 import { commitD1Mutation } from './d1-mutation'
 

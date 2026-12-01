@@ -179,3 +179,66 @@ test('does not follow redirects from the signed export URL', async () => {
   }
   await assert.rejects(finishExport(env,id,'checkpoint'), /download failed/)
 })
+
+test('a populated application SQL export survives backup verification and isolated restore', async () => {
+  const { env } = fixture()
+  const source = new DatabaseSync(':memory:')
+  const restored = new DatabaseSync(':memory:')
+  try {
+    const { readdirSync, readFileSync } = await import('node:fs')
+    const directory = new URL('../../worker/migrations/', import.meta.url)
+    for (const file of readdirSync(directory).filter(name => name.endsWith('.sql')).sort()) source.exec(readFileSync(new URL(file,directory),'utf8'))
+    source.exec(`
+      INSERT INTO users(id,issuer,subject,email,role,version) VALUES ('backup-user','issuer','subject','backup@example.com','admin',3);
+      INSERT INTO components(id,name,position,manual_status,version,updated_at) VALUES ('backup-component','Backup fixture',1,'operational',2,100);
+      INSERT INTO incidents(id,title,status,impact,draft,created_at,updated_at) VALUES ('backup-incident','Backup outage','investigating','major',0,100,100);
+      INSERT INTO incident_components(incident_id,component_id) VALUES ('backup-incident','backup-component');
+      INSERT INTO endpoint_registry(endpoint_id,fingerprint) VALUES ('backup-endpoint','backup-fingerprint');
+      INSERT INTO http_checks(id,component_id,endpoint_id,enabled,interval_minutes,expected_status,config_version,last_scheduled_at,last_result_at,last_status) VALUES ('backup-check','backup-component','backup-endpoint',1,1,200,2,60000,60001,'up');
+      INSERT INTO http_check_results(check_id,config_version,scheduled_at,completed_at,status,http_status,latency_ms) VALUES ('backup-check',2,60000,60001,'up',200,5);
+    `)
+    // Construct an SQL export from the populated database, preserving the schema,
+    // table contents and triggers. The remote D1 export transport is mocked.
+    const objects = source.prepare("SELECT type,name,sql FROM sqlite_master WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite_%' ORDER BY rowid").all() as {type:string;name:string;sql:string}[]
+    const quoteIdentifier = (value:string) => `"${value.replaceAll('"','""')}"`
+    const dump = ['PRAGMA foreign_keys=OFF;', 'BEGIN TRANSACTION;']
+    for (const object of objects.filter(item => item.type==='table')) {
+      dump.push(`${object.sql};`)
+      const table = quoteIdentifier(object.name)
+      const columns = source.prepare(`PRAGMA table_info(${table})`).all() as {name:string}[]
+      const fields = columns.map(column => quoteIdentifier(column.name))
+      const rows = source.prepare(`SELECT ${fields.map(field => `quote(${field})`).join(',')} FROM ${table}`).all()
+      for (const row of rows) dump.push(`INSERT INTO ${table} (${fields.join(',')}) VALUES (${Object.values(row).join(',')});`)
+    }
+    for (const object of objects.filter(item => item.type!=='table')) dump.push(`${object.sql};`)
+    dump.push('COMMIT;')
+    const exportSql = dump.join('\n')
+    globalThis.fetch = async input => String(input).startsWith('https://api.cloudflare.com/')
+      ? Response.json({success:true,result:{status:'complete',result:{signed_url:'https://download.example/application.sql'}}})
+      : new Response(exportSql)
+    await backupService(request('/backups','POST'),env)
+    await finishExport(env,id,'checkpoint')
+    assert.equal((await backupService(request(`/backups/${id}/verify`),env)).status,200)
+    const response = await backupService(request(`/backups/${id}/download`),env)
+    restored.exec(await response.text())
+    const { resolveStorage } = await import('../../worker/src/storage/config.ts')
+    const db = {
+      prepare(sql:string) {
+        let values:unknown[]=[]
+        const statement = {
+          bind(...bound:unknown[]) { values=bound; return statement },
+          async first() { return restored.prepare(sql).get(...values as never[]) ?? null },
+          async all() { return { results:restored.prepare(sql).all(...values as never[]) } },
+        }
+        return statement
+      },
+      async batch() { throw new Error('read-only restore fixture') },
+    }
+    const storage = resolveStorage({DB:db})
+    assert.deepEqual((await storage.identities.list()).map(user => [user.id,user.role,user.version]), [['backup-user','admin',3]])
+    assert.deepEqual((await storage.scheduler.endpointIdentities()).map(item => [item.endpoint_id,item.fingerprint]), [['backup-endpoint','backup-fingerprint']])
+    assert.equal((await storage.records.incidents(false))[0]?.id,'backup-incident')
+    assert.equal((await storage.records.checkHistory('backup-component','backup-fingerprint',0))[0]?.status,'up')
+    assert.equal(await storage.records.alias('component','backup-component'), source.prepare("SELECT alias FROM entity_aliases WHERE entity_type='component' AND entity_id='backup-component'").get()?.['alias'])
+  } finally { source.close(); restored.close() }
+})

@@ -1,4 +1,5 @@
 import type { Receipt, ReceiptClaim } from '../idempotency'
+import type { GatusCatalogEntry } from '../gatus'
 
 export type Check = {
   id: string
@@ -138,6 +139,59 @@ export interface CredentialStorage {
   monitor(key: string | undefined, checkId: string, version: number): Promise<(CredentialVersion & { username: string; password: string }) | null>
   headers(key: string | undefined, checkId: string, version: number): Promise<Record<string, CredentialVersion & { value: string }> | null>
 }
+export type VaultActor = { id: string; email: string; version: number }
+export type SealedValue = { nonce: string; ciphertext: string }
+export type VaultMetadata = { id: number; name: string; type: 'local'; createdAt: number; updatedAt: number }
+export type SecretMetadata = { id: number; vaultId: number; name: string; type: string; createdAt: number; updatedAt: number; version: number }
+export type EncryptedSecret = SealedValue & { type: string; version: number }
+export interface VaultStorage {
+  verifier(): Promise<SealedValue | null>
+  hasSecrets(): Promise<boolean>
+  initializeVerifier(value: SealedValue): Promise<void>
+  encryptedSecret(vaultId: number, secretId: number, type: string): Promise<EncryptedSecret | null>
+  monitorConfiguration(checkId: string, version: number): Promise<string | null>
+  integrationReference(kind: 'channel' | 'action', id: string, version: number): Promise<{ vaultId: unknown; secretId: unknown } | null>
+  listVaults(): Promise<VaultMetadata[]>
+  vault(id: number): Promise<VaultMetadata | null>
+  createVault(id: number, name: string, now: number, actor: VaultActor): Promise<VaultMetadata | null>
+  deleteVault(id: number, actor: VaultActor): Promise<boolean>
+  listSecrets(vaultId: number): Promise<SecretMetadata[]>
+  createSecret(input: { id: number; vaultId: number; name: string; type: string; sealed: SealedValue; now: number; actor: VaultActor }): Promise<SecretMetadata | null>
+  secretInfo(vaultId: number, secretId: number): Promise<{ type: string; version: number } | null>
+  deleteSecret(vaultId: number, secretId: number, version: number, actor: VaultActor): Promise<boolean>
+  rotateSecret(input: { vaultId: number; secretId: number; version: number; sealed: SealedValue; now: number; actor: VaultActor }): Promise<{ updated: boolean; record: SecretMetadata | null }>
+}
+export type ActionConfiguration = { id: string; name: string; endpointId: string; vaultId: number; secretId: number; enabled: number; triggerStatus: string; version: number; createdAt: number; updatedAt: number; checkIds: string[] }
+export type ActionCheckSnapshot = { id: string; componentId: string; configVersion: number }
+export type ActionLink = { actionId: string; onStatus: 'up' | 'down'; delayMinutes: number; cooldownMinutes: number }
+export type ActionEditState = { name: string; endpoint_id: string; endpoint_fingerprint: string; vault_id: number; secret_id: number; enabled: number; trigger_status: string; checkIds: string[] }
+export type ActionWrite = { id: string; name: string; endpointId: string; fingerprint: string; vaultId: number; secretId: number; enabled: boolean; triggerStatus: string; checks: string[]; snapshots: ActionCheckSnapshot[]; actor: VaultActor; now: number; version: number; creating: boolean; equivalent: boolean; unchanged: boolean }
+export interface ActionConfigurationStorage {
+  list(): Promise<ActionConfiguration[]>
+  checks(): Promise<Array<ActionCheckSnapshot & { name: string }>>
+  runs(): Promise<Array<Record<string, unknown>>>
+  monitorLinks(componentId: string): Promise<{ managed: boolean; links: ActionLink[]; version: number } | null>
+  saveMonitorLinks(input: { componentId: string; version: number; actor: VaultActor; links: ActionLink[]; changedIds: string[] }): Promise<boolean>
+  delete(id: string, version: number, actor: VaultActor): Promise<boolean>
+  editState(id: string, version: number): Promise<ActionEditState | null>
+  save(input: ActionWrite): Promise<boolean>
+}
+export type ChannelItem = { id: string; name: string; enabled: number; version: number; associationVersion: number; createdAt: number; updatedAt: number; checkIds: string[] } & ({ type: 'email'; recipientId: string | null } | { type: 'webhook'; endpointId: string; vaultId: number; secretId: number })
+export type ChannelCheckSnapshot = { id: string; componentId: string; version: number }
+export type ChannelEditState = { name: string; channel_type: string; endpoint_id: string; endpoint_fingerprint: string; vault_id: number; secret_id: number; enabled: number; recipient_id: string | null; email_fingerprint: string | null }
+export type ChannelWrite = { id: string; name: string; type: 'email' | 'webhook'; endpointId: string; fingerprint: string; vaultId: number; secretId: number; enabled: boolean; recipientId: string | null; emailFingerprint: string | null; actor: VaultActor; checks: string[]; expectedCheckIds: string[]; snapshots: ChannelCheckSnapshot[]; expectedAssociation: number; version: number; now: number; creating: boolean; carryQueued: boolean }
+export interface ChannelConfigurationStorage {
+  list(): Promise<ChannelItem[]>
+  checks(): Promise<Array<{ id: string; name: string; componentId: string; version: number }>>
+  deliveries(): Promise<Array<Record<string, unknown> & { errorCode: unknown }>>
+  exists(id: string, version: number): Promise<boolean>
+  auditTest(id: string, actor: VaultActor): Promise<void>
+  recordTest(id: string, version: number, result: NotificationResult): Promise<boolean>
+  delete(id: string, version: number, association: number, actor: VaultActor): Promise<boolean>
+  checkAvailable(id: string): Promise<boolean>
+  editState(id: string, version: number): Promise<ChannelEditState | null>
+  save(input: ChannelWrite): Promise<boolean>
+}
 export type NotificationResult = 'sent' | 'unavailable' | 'delivery_failed' | 'deferred'
 export type NotificationChannel = { id: string; endpoint_id: string; endpoint_fingerprint: string; enabled: number; version: number; channel_type: 'webhook' | 'email'; recipient_id: string | null; email_fingerprint: string | null }
 export type NotificationEvent = { checkId?: string; checkVersion?: number; status?: 'up' | 'degraded' | 'down'; scheduledAt?: number; deliveryId?: string; leaseToken?: string }
@@ -180,6 +234,22 @@ export interface MonitorStorage {
   list(): Promise<Array<{ id: string; componentId: string; endpointId: string; enabled: number; intervalMinutes: number; expectedStatus: number; version: number; advancedConfig: string | null }>>
 }
 
+export type HistoryKind = 'notifications' | 'actions'
+export type HistoryRow = { id: string; state: string; errorCode?: string | null; canRetry?: number | boolean; [key: string]: unknown }
+export interface DeliveryHistoryStorage {
+  available(): Promise<boolean>
+  endpointForChannel(id: unknown): Promise<{ endpointId: string; fingerprint: string } | null>
+  endpointForDelivery(id: string): Promise<{ endpointId: string; fingerprint: string } | null>
+  item(kind: HistoryKind, id: string): Promise<HistoryRow | null>
+  attempts(id: string): Promise<Record<string, unknown>[]>
+  page(kind: HistoryKind, filters: Record<string, string>, limit: number, offset: number): Promise<{ items: HistoryRow[]; total: number; filters: { id: string; name: string }[] }>
+  retry(id: string, actor: VaultActor, channel: { endpointId: string; fingerprint: string }, now: number): Promise<boolean>
+}
+
+export interface GatusCatalogStorage {
+  sync(catalog: readonly GatusCatalogEntry[], now: number): Promise<void>
+}
+
 export interface ApplicationStorage {
   identities: IdentityStorage
   scheduler: SchedulerStorage
@@ -192,4 +262,9 @@ export interface ApplicationStorage {
   credentials: CredentialStorage
   notificationJobs: NotificationJobStorage
   notificationDelivery: NotificationDeliveryStorage
+  vault: VaultStorage
+  actions: ActionConfigurationStorage
+  channels: ChannelConfigurationStorage
+  history: DeliveryHistoryStorage
+  gatus: GatusCatalogStorage
 }

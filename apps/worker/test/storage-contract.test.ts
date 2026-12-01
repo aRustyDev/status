@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
 import { Miniflare, convertV4MiniflareOptions } from 'miniflare'
 import { resolveStorage } from '../src/storage/config'
+import { storageConformance } from './storage-conformance'
 
 test('D1 storage preserves identities and fences scheduled observations', async () => {
   const mf = new Miniflare(convertV4MiniflareOptions({ modules: true, script: 'export default { fetch() { return new Response() } }', d1Databases: ['DB'] }))
@@ -171,4 +172,43 @@ test('a populated D1 installation retains records and identities through migrati
   } finally {
     await mf.dispose()
   }
+})
+
+// The same contract suite can be registered by future adapters with their own
+// fixture setup, fault injection, and teardown.
+storageConformance('D1', async () => {
+  const mf = new Miniflare(convertV4MiniflareOptions({ modules: true, script: 'export default { fetch() { return new Response() } }', d1Databases: ['DB'] }))
+  try {
+    const db = await mf.getD1Database('DB') as unknown as D1Database
+    const directory = new URL('../migrations/', import.meta.url)
+    for (const file of readdirSync(directory).filter(name => name.endsWith('.sql')).sort()) {
+      const sql = readFileSync(new URL(file, directory), 'utf8').replace(/^\s*--[^\n]*$/gm, '')
+      const parts = sql.split(/(?=CREATE TRIGGER |DROP TRIGGER )/)
+      const statements = parts.shift()!.split(';').map(value => value.trim()).filter(Boolean)
+      statements.push(...parts.map(value => value.trim()).filter(Boolean))
+      await db.batch(statements.map(statement => db.prepare(statement)))
+    }
+    const storage = resolveStorage({ DB: db })
+    return {
+      storage,
+      async operator() {
+        const user = await storage.identities.findOrCreateIdentity({ issuer: 'issuer', subject: 'contract-operator', email: 'operator@example.com' }, 'contract-operator')
+        await db.prepare("UPDATE users SET role='operator' WHERE id=?").bind(user.id).run()
+        return { ...user, role: 'operator' }
+      },
+      async rejectAuditFor(email) {
+        assert.equal(email, 'rollback@example.com')
+        await db.prepare("CREATE TRIGGER contract_reject_audit BEFORE INSERT ON audit_events WHEN NEW.actor_email='rollback@example.com' BEGIN SELECT RAISE(ABORT, 'fixture audit failure'); END").run()
+      },
+      async seedCheck(componentId) {
+        await db.prepare('INSERT INTO endpoint_registry(endpoint_id,fingerprint) VALUES (?,?)').bind('contract-endpoint', 'original').run()
+        await db.prepare('INSERT INTO http_checks(id,component_id,endpoint_id,enabled,interval_minutes,expected_status) VALUES (?,?,?,1,1,200)').bind('contract-check',componentId,'contract-endpoint').run()
+        const [check] = await storage.scheduler.enabledChecks()
+        assert.ok(check)
+        return check
+      },
+      async changeEndpointFingerprint() { await db.prepare('UPDATE endpoint_registry SET fingerprint=? WHERE endpoint_id=?').bind('changed','contract-endpoint').run() },
+      close: () => mf.dispose(),
+    }
+  } catch (error) { await mf.dispose(); throw error }
 })

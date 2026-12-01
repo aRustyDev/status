@@ -3,13 +3,18 @@ import { d1IdentityStorage } from './d1-identities'
 import { d1SchedulerStorage } from './d1-probe'
 import { d1RecordStorage } from './d1-records'
 import { d1ComponentStorage } from './d1-components'
-import { findReceipt } from '../idempotency'
+import { findReceipt } from './d1-idempotency'
 import { d1MonitorStorage } from './d1-monitors'
 import { d1AuxiliaryStorage } from './d1-auxiliary'
 import { d1ActionJobStorage } from './d1-action-jobs'
 import { resolveActionCredentialSnapshot, resolveChannelCredentialSnapshot, resolveMonitorCredentialSnapshot, resolveMonitorHeaderSnapshots } from './d1-vault-resolver'
 import { d1NotificationJobStorage } from './d1-notification-jobs'
 import { d1NotificationDeliveryStorage } from './d1-notification-delivery'
+import { d1VaultStorage } from './d1-vault'
+import { d1ActionConfigurationStorage } from './d1-action-config'
+import { d1ChannelConfigurationStorage } from './d1-channel-config'
+import { d1DeliveryHistoryStorage } from './d1-delivery-history'
+import { syncD1GatusCatalog } from './d1-gatus-catalog'
 import { storageBackend, StorageConfigurationError } from './selection'
 
 export { StorageConfigurationError } from './selection'
@@ -39,5 +44,10 @@ export function resolveStorage(env: { DB?: unknown; STATUS_STORAGE_BACKEND?: unk
     },
     notificationJobs: d1NotificationJobStorage(binding),
     notificationDelivery: d1NotificationDeliveryStorage(binding),
+    vault: d1VaultStorage(binding),
+    actions: d1ActionConfigurationStorage(binding),
+    channels: d1ChannelConfigurationStorage(binding),
+    history: d1DeliveryHistoryStorage(binding),
+    gatus: { sync: (catalog, now) => syncD1GatusCatalog(binding, catalog, now) },
   }
 }

@@ -4,9 +4,9 @@ import { getGatusSnapshot, type GatusBinding, type GatusCatalogEntry } from './g
 import { parsePersistedHttpConfig, parseVaultHttpAuth, requestAllowedForEndpoint } from '../../probe/src/http-monitor'
 import { ProbeTestTimeout, requestProbeTest } from './probe-test'
 import { getSystemHealthReport } from './system-health'
-import { vaultApi, vaultKeyReady, VaultError } from './vault'
+import { vaultApiForStorage, vaultKeyReadyFor, VaultError } from './vault'
 import { channelApi, ChannelError } from './channels'
-import { deliveryHistoryApi, deliveryHistoryAvailable } from './delivery-history'
+import { deliveryHistoryApi } from './delivery-history'
 import { channelEndpoints, type ChannelEnvironment } from './channels-runtime'
 import { emailChannelFingerprint, emailDestinations, emailReady, type EmailChannelEnv } from './email-channel'
 import { actionApi, ActionError } from './actions'
@@ -47,7 +47,7 @@ interface Env extends EmailChannelEnv {
 }
 
 async function notificationsReady(env: Env): Promise<boolean> {
-  return env.CHANNELS_READY === 'true' && (emailReady(env) || (channelEndpoints(env.CHANNEL_ENDPOINTS).size > 0 && await vaultKeyReady(env.DB, env.VAULT_ENCRYPTION_KEY)))
+  return env.CHANNELS_READY === 'true' && (emailReady(env) || (channelEndpoints(env.CHANNEL_ENDPOINTS).size > 0 && await vaultKeyReadyFor(resolveStorage(env).vault, env.VAULT_ENCRYPTION_KEY)))
 }
 
 type Json = Record<string, unknown>
@@ -533,7 +533,6 @@ async function api(request: Request, env: Env, user: User, path: string, receipt
 }
 
 async function bspApi(request: Request, env: Env, user: User, path: string, receipt: ReceiptContext | null = null): Promise<Response> {
-  const db = env.DB
   const storage = resolveStorage(env)
   const method = request.method
   const route = path.slice('/api/v1/bsp'.length)
@@ -578,12 +577,12 @@ async function bspApi(request: Request, env: Env, user: User, path: string, rece
   }
   if (route.startsWith('/admin/delivery-history/')) {
     requireRole(user, 'admin')
-    if (!await deliveryHistoryAvailable(db)) throw new HttpError(503, 'Delivery history is unavailable')
+    if (!await storage.history.available()) throw new HttpError(503, 'Delivery history is unavailable')
     return deliveryHistoryApi(request, env, user, route)
   }
   if (route === '/admin/actions' || route.startsWith('/admin/actions/')) {
     requireRole(user, 'admin')
-    if (env.ACTIONS_READY !== 'true' || !actionEndpoints(env.ACTION_ENDPOINTS).size || !await vaultKeyReady(db, env.VAULT_ENCRYPTION_KEY)) throw new HttpError(503, 'Actions are unavailable')
+    if (env.ACTIONS_READY !== 'true' || !actionEndpoints(env.ACTION_ENDPOINTS).size || !await vaultKeyReadyFor(storage.vault, env.VAULT_ENCRYPTION_KEY)) throw new HttpError(503, 'Actions are unavailable')
     try { return await actionApi(request, env as unknown as ActionEnvironment, user, route) }
     catch (error) {
       if (error instanceof ActionError || error instanceof ReceiptError) throw error
@@ -596,7 +595,7 @@ async function bspApi(request: Request, env: Env, user: User, path: string, rece
     if (!await notificationsReady(env)) throw new HttpError(503, 'Notifications are unavailable')
     const channels = await storage.auxiliary.alertChannels()
     const webhookReady = channelEndpoints(env.CHANNEL_ENDPOINTS)
-    const vaultAvailable = webhookReady.size > 0 && await vaultKeyReady(db, env.VAULT_ENCRYPTION_KEY)
+    const vaultAvailable = webhookReady.size > 0 && await vaultKeyReadyFor(storage.vault, env.VAULT_ENCRYPTION_KEY)
     const recipients = emailDestinations(env.EMAIL_DESTINATIONS)
     return json(await Promise.all(channels.map(async channel => {
       let available = false
@@ -625,7 +624,7 @@ async function bspApi(request: Request, env: Env, user: User, path: string, rece
   }
   if (route === '/admin/vaults' || route.startsWith('/admin/vaults/')) {
     requireRole(user, 'admin')
-    try { return await vaultApi(request, db, env.VAULT_ENCRYPTION_KEY, user, route) }
+    try { return await vaultApiForStorage(request, storage.vault, env.VAULT_ENCRYPTION_KEY, user, route) }
     catch (error) {
       if (error instanceof VaultError || error instanceof ReceiptError) throw error
       if (error instanceof Error && error.message.includes('NOT NULL constraint failed: audit_events.details')) throw new HttpError(403, 'Identity changed; refresh and try again')
@@ -842,9 +841,9 @@ async function bspApi(request: Request, env: Env, user: User, path: string, rece
   }
   if (route === '/auth/me' && method === 'GET') return json({ id: user.id, email: user.email, role: user.role, version: user.version, serverTime: Date.now() })
   if (route === '/capabilities' && method === 'GET') {
-    const vaultAvailable = await vaultKeyReady(db, env.VAULT_ENCRYPTION_KEY)
+    const vaultAvailable = await vaultKeyReadyFor(storage.vault, env.VAULT_ENCRYPTION_KEY)
     const notificationsAvailable = await notificationsReady(env)
-    const historyAvailable = await deliveryHistoryAvailable(db)
+    const historyAvailable = await storage.history.available()
     const actionsAvailable = vaultAvailable && env.ACTIONS_READY === 'true' && actionEndpoints(env.ACTION_ENDPOINTS).size > 0
     return json({ supportedRoutes: ['/admin/', '/admin/monitors', '/admin/incidents', '/admin/maintenance', '/admin/users', '/admin/audit-log', '/admin/system-health', ...(historyAvailable ? ['/admin/delivery-history'] : []), ...(env.BACKUPS && env.BACKUPS_READY === 'true' ? ['/admin/backups'] : []), ...(vaultAvailable ? ['/admin/vault'] : []), ...(notificationsAvailable ? ['/admin/notifications'] : []), ...(actionsAvailable ? ['/admin/actions'] : []), ...(env.FALLBACK_BUCKET && env.FALLBACK_READY === 'true' ? ['/admin/static-fallback'] : [])], vault: vaultAvailable, monitorAuth: vaultAvailable && env.MONITOR_AUTH_READY === 'true', monitorRequest: env.MONITOR_REQUEST_READY === 'true', subscriptions: false, notifications: notificationsAvailable, actions: actionsAvailable, dependencies: true, templates: false, recurringMaintenance: false, retentionDays: 14, monitorModal: env.MONITOR_MODAL === 'upstream' })
   }
@@ -980,6 +979,7 @@ export default {
     let receipt: ReceiptContext | null = null
     try {
       const url = new URL(request.url)
+      const storage = resolveStorage(env)
       // The shared gateway checks preview identity before choosing a release.
       // This check must not create or update a user in the shared database.
       if (url.pathname === '/api/v1/auth/preview-verify') {
@@ -987,7 +987,6 @@ export default {
         await accessIdentity(request, env)
         return json({ ok: true })
       }
-      const storage = resolveStorage(env)
       const user = await authenticate(request, env)
       if (!['GET','HEAD','OPTIONS'].includes(request.method) && request.headers.get('origin') !== url.origin) throw new HttpError(403,'Invalid request origin')
       if (url.pathname === '/api/v1/bsp/admin/backups' || /^\/api\/v1\/bsp\/admin\/backups\/[a-f0-9]{64}\/(verify|download)$/.test(url.pathname)) {
