@@ -67,7 +67,7 @@ export function cloudflareDatabaseAdapter({ accountId, token, wrangler, seedSql,
       if (!database?.owned || !Array.isArray(statements) || statements.length < 1 || statements.length > 4) throw new Error('Fixture registry requires an owned database')
       for (const statement of statements) {
         if (statement?.sql !== 'INSERT INTO endpoint_registry (endpoint_id, fingerprint) VALUES (?, ?) ON CONFLICT(endpoint_id) DO UPDATE SET fingerprint=excluded.fingerprint' ||
-            !Array.isArray(statement.params) || statement.params.length !== 2 || !/^preview-[a-z-]+$/.test(statement.params[0]) || !/^[a-f0-9]{64}$/.test(statement.params[1])) throw new Error('Invalid fixture registry entry')
+            !Array.isArray(statement.params) || statement.params.length !== 2 || !/^preview-[a-z0-9-]+$/.test(statement.params[0]) || !/^[a-f0-9]{64}$/.test(statement.params[1])) throw new Error('Invalid fixture registry entry')
         await query(database, statement.sql, statement.params)
       }
     },

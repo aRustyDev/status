@@ -1322,6 +1322,23 @@ test('draft monitor tests require an admin and forward only approved destination
   } finally { delete env.PROBE; env.ENDPOINTS = '[]' }
 })
 
+test('unchanged saved unauthenticated tests use the saved check and edited drafts still work', async () => {
+  const endpoint = { id: 'saved-none', name: 'Saved None', url: 'https://example.test/' }
+  env.ENDPOINTS = JSON.stringify([endpoint])
+  let forwarded: unknown
+  env.PROBE = { async fetch(request) { forwarded = await request.json(); return Response.json({ overall: 'ok', steps: [], totalMs: 1 }) } }
+  try {
+    const component = await request('/api/v1/admin/components', operatorToken, 'POST', { name: 'Saved None' })
+    const check = await request('/api/v1/admin/checks', adminToken, 'POST', { componentId: component.body.id, endpointId: endpoint.id, enabled: true, intervalMinutes: 1, expectedStatus: 200 })
+    const body = { endpointId: endpoint.id, expectedStatus: 200, checkId: check.body.id, checkVersion: 1, advancedConfig: { method: 'GET', timeoutMs: 5000, attempts: 1 } }
+    assert.equal((await request('/api/v1/bsp/admin/monitors/test', adminToken, 'POST', body)).response.status, 200)
+    assert.deepEqual(forwarded, { checkId: check.body.id, checkVersion: 1 })
+    const draft = { ...body, advancedConfig: { ...body.advancedConfig, keyword: 'ready' } }
+    assert.equal((await request('/api/v1/bsp/admin/monitors/test', adminToken, 'POST', draft)).response.status, 200)
+    assert.deepEqual(forwarded, { endpointId: endpoint.id, expectedStatus: 200, advancedConfig: draft.advancedConfig })
+  } finally { delete env.PROBE; env.ENDPOINTS = '[]' }
+})
+
 test('monitor test and both save paths enforce the same advanced settings size limit', async () => {
   const endpoint = { id: 'size-target', name: 'Size target', url: 'https://example.com' }
   env.ENDPOINTS = JSON.stringify([endpoint])
@@ -1581,6 +1598,24 @@ test('local vault authorizes admins, encrypts values, rotates and deletes withou
     assert.equal((await request(`${base}/${vault.id}/secrets`,adminToken)).response.status,404)
   } finally { delete env.VAULT_ENCRYPTION_KEY }
   assert.equal((await request(base,adminToken)).response.status,503)
+})
+
+test('endpoint API exposes only the approved referenced OAuth2 provider identity', async () => {
+  const providerEnv = env as typeof env & { OAUTH2_PROVIDERS?: string; MONITOR_OAUTH2_READY?: string }
+  const previousEndpoints = env.ENDPOINTS
+  providerEnv.OAUTH2_PROVIDERS = JSON.stringify([{ id: 'zitadel', name: 'Zitadel', url: 'https://id.example.test/token' }])
+  providerEnv.MONITOR_OAUTH2_READY = 'true'
+  env.ENDPOINTS = JSON.stringify([{ id: 'target', name: 'Target', url: 'https://target.example/', authProviders: { oauth2: { providerRef: 'zitadel' } } }])
+  try {
+    const { response, body } = await request('/api/v1/bsp/admin/endpoints', adminToken)
+    assert.equal(response.status, 200)
+    assert.deepEqual(body, [{ id: 'target', name: 'Target', authProviders: { oauth2: { id: 'zitadel', name: 'Zitadel' } } }])
+    assert.doesNotMatch(JSON.stringify(body), /id\.example\.test|target\.example/)
+  } finally {
+    env.ENDPOINTS = previousEndpoints
+    delete providerEnv.OAUTH2_PROVIDERS
+    delete providerEnv.MONITOR_OAUTH2_READY
+  }
 })
 
 test('monitor Vault Basic auth accepts only saved, authorized HTTPS references and tests the saved version', async () => {

@@ -1,7 +1,7 @@
 import { withActiveBranchExecution } from './branch-preview-fence.mjs'
 
 // The controller-owned fixture is the only route to synthetic monitor,
-// Actions, and CAS targets. Hold a private execution lease for every request;
+// Actions, CAS, and OAuth2 targets. Hold a private execution lease for every request;
 // an expired, inactive or draining release must not perform fixture work.
 export function wrapPreviewFixture(app) {
   return {

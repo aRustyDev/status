@@ -105,6 +105,19 @@ test('isolated fixtures use only release-owned Workers and the owned database', 
     assert.equal(api.vars.ACCESS_AUD,'aud')
     assert.equal(JSON.parse(api.vars.ACTION_ENDPOINTS)[0].serviceId, names.fixture)
     assert.equal(JSON.parse(api.vars.ENDPOINTS)[1].authProviders.cas.url, 'https://preview-fixture.invalid/cas/v1/tickets')
+    assert.equal(api.vars.OAUTH2_PROVIDERS, undefined)
+    assert.equal(api.vars.MONITOR_OAUTH2_READY, undefined)
+    const oauthSettings = { ...fixtureSettings, isolatedFixture: {...fixtureSettings.isolatedFixture, oauth2:true} }
+    createBranchConfigs({ settings:oauthSettings, selector:select, sha, branchDir:'/feature', dir })
+    for (const id of ['api', 'statusApi', 'monitoring', 'probe', 'cas']) {
+      const config = JSON.parse(readFileSync(path.join(dir, `${id}.json`)))
+      assert.equal(JSON.parse(config.vars.OAUTH2_PROVIDERS)[0].serviceId, names.fixture)
+      assert.equal(JSON.parse(config.vars.ENDPOINTS).at(-1).authProviders.oauth2.providerRef, 'preview-oauth2-provider')
+      assert.equal(config.vars.MONITOR_AUTH_READY, 'true')
+      assert.equal(config.vars.MONITOR_OAUTH2_READY, 'true')
+      assert.ok(config.services.some(service => service.binding === 'PREVIEW_FIXTURE' && service.service === names.fixture))
+    }
+    assert.throws(() => createBranchConfigs({ settings:{...fixtureSettings,isolatedFixture:{...fixtureSettings.isolatedFixture,oauth2:'true'}}, selector:select, sha, branchDir:'/feature', dir }), /fixture source/)
     assert.deepEqual(JSON.parse(readFileSync(path.join(dir,'fixture.json'))).services,[{binding:'PREVIEW_FENCE',service:names.fence}])
     assert.throws(() => createBranchConfigs({ settings: { ...fixtureSettings, databaseOwned: false }, selector:select, sha, branchDir: '/feature', dir }), /owned database/)
     assert.throws(() => createBranchConfigs({ settings: { ...fixtureSettings, isolatedFixture: { ...fixtureSettings.isolatedFixture, casSource: '/other/cas.mjs' } }, selector:select, sha, branchDir: '/feature', dir }), /feature artifact/)
@@ -155,6 +168,41 @@ test('owned scheduled fixtures deploy their fence first and scheduler last witho
     assert.throws(() => createBranchConfigs({ settings: { ...fixtureSettings, internalScheduling: { ...fixtureSettings.internalScheduling, names: { ...scheduling.names, fence: 'shared-worker' } } }, selector: select, sha, branchDir: '/feature', dir }), /scheduled Worker names/)
     assert.throws(() => createBranchConfigs({ settings: { ...fixtureSettings, internalScheduling: { ...fixtureSettings.internalScheduling, configs: { ...scheduling.configs, probeScheduler: { ...scheduling.configs.probeScheduler, routes: ['example.com/*'] } } } }, selector: select, sha, branchDir: '/feature', dir }), /scheduled Worker configuration/)
   } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
+test('approved OAuth2 trace fixtures trace only the monitoring API, probe and scheduler', () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'branch-workers-traces-test-'))
+  try {
+    const app = installation(), ref = 'refs/heads/schema/oauth2-traces'
+    const selector = `branch-${app.branchKey(ref)}`, stem = app.workerStem(selector, sha)
+    const expiresAt = Date.now() + 60000
+    const scheduling = createFixtureSchedulingConfigs({ ref, selector, sha,
+      database: { id:'id', name:app.schemaStem(ref,sha)+'-upgrade', owned:true },
+      inventoryDatabase:{id:'inventory',name:'inventory'}, sharedDatabaseIds:['dev','stage','prod'],
+      flagshipAppId:'flagship', runtimeDir:'/trusted/runtime', probeName:`${stem}-probe`, dir, expiresAt })
+    const isolatedFixture = {source:'/trusted/fixture.mjs',oauth2:true,probe:true,expiresAt,
+      wrappers:Object.fromEntries(['fixture','probe','probeScheduler'].map(id=>[id,path.join(dir,`trusted-${id}.mjs`)]))}
+    const workerSettings = { ...settings, previewEnvironment:'schema', databaseOwned:true, internalScheduling:scheduling, isolatedFixture }
+    const configure = options => createBranchConfigs({ settings:options, selector, sha, branchDir:'/feature', dir })
+    const config = id => JSON.parse(readFileSync(path.join(dir, `${id}.json`)))
+
+    const {order} = configure(workerSettings)
+    assert.ok(order.every(id => config(id).observability.traces === undefined))
+    assert.equal(config('fixture').vars, undefined)
+    configure({...workerSettings,isolatedFixture:{...isolatedFixture,oauth2Traces:true}})
+    const traced = order.filter(id=>config(id).observability.traces !== undefined)
+    assert.deepEqual(traced.sort(), ['monitoring','probe','probeScheduler'])
+    for (const id of traced) {
+      assert.deepEqual(config(id).observability.traces, { enabled:true, head_sampling_rate:1 })
+      assert.equal(config(id).workers_dev,false)
+      assert.equal(config(id).preview_urls,false)
+    }
+    assert.equal(config('fixture').vars.PREVIEW_OAUTH2_TRACE_FIXTURE,'true')
+    assert.equal(config('probe').vars.CHANNELS_READY,'false')
+    assert.equal(config('probe').vars.EMAIL_READY,'false')
+    assert.throws(() => configure({...workerSettings, previewEnvironment:'stage',
+      isolatedFixture:{...isolatedFixture,oauth2Traces:true}}), /OAuth2-only schema preview/)
+  } finally { rmSync(dir, {recursive:true,force:true}) }
 })
 
 test('subscriber fixtures keep the mail provider and fence in trusted private Workers', async () => {

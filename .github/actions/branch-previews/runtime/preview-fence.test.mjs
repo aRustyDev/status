@@ -6,6 +6,7 @@ import service from './preview-fence.mjs'
 import { withActiveBranchExecution } from './branch-preview-fence.mjs'
 import scheduler from './preview-probe-scheduler.mjs'
 import { wrapPreviewFixture } from './preview-fixture-fence.mjs'
+import fixture from './fixture/index.mjs'
 
 function harness() {
   const db = new DatabaseSync(':memory:')
@@ -34,7 +35,7 @@ test('expired approval blocks acquire and send checks but permits releasing an i
   h.db.close()
 })
 
-test('synthetic monitor, Actions and CAS fixture requests are fenced and expire', async () => {
+test('synthetic monitor, Actions, CAS and OAuth2 fixture requests are fenced and expire', async () => {
   const h = harness(), seen=[]
   const app=wrapPreviewFixture({async fetch(request,env) {
     assert.equal(env.PREVIEW_FENCE,undefined)
@@ -43,16 +44,57 @@ test('synthetic monitor, Actions and CAS fixture requests are fenced and expire'
     seen.push(new URL(request.url).pathname)
     return new Response('ok')
   }})
-  for (const path of ['/monitor','/actions/success','/cas/v1/tickets']) {
+  for (const path of ['/monitor','/actions/success','/cas/v1/tickets','/oauth/token','/oauth-health']) {
     assert.equal((await app.fetch(new Request(`https://preview-fixture.invalid${path}`),h.env)).status,200)
   }
   h.svcEnv.PREVIEW_FIXTURE_EXPIRES_AT=String(Date.now()-1)
-  for (const path of ['/monitor','/actions/success','/cas/v1/tickets']) {
+  for (const path of ['/monitor','/actions/success','/cas/v1/tickets','/oauth/token','/oauth-health']) {
     assert.equal((await app.fetch(new Request(`https://preview-fixture.invalid${path}`),h.env)).status,503)
   }
-  assert.deepEqual(seen,['/monitor','/actions/success','/cas/v1/tickets'])
+  assert.deepEqual(seen,['/monitor','/actions/success','/cas/v1/tickets','/oauth/token','/oauth-health'])
   assert.equal(h.db.prepare('SELECT count(*) AS n FROM preview_execution_leases').get().n,0)
   h.db.close()
+})
+
+test('private OAuth2 fixture accepts only synthetic credentials and bearer token', async () => {
+  const h = harness(), app = wrapPreviewFixture(fixture)
+  const tokenRequest = secret => new Request('https://preview-fixture.invalid/oauth/token', {method:'POST',headers:{'content-type':'application/x-www-form-urlencoded'},body:new URLSearchParams({grant_type:'client_credentials',client_id:'preview-fixture-user',client_secret:secret})})
+  assert.equal((await app.fetch(tokenRequest('wrong'), h.env)).status, 401)
+  const response = await app.fetch(tokenRequest('preview-fixture-password'), h.env)
+  assert.equal(response.status, 200)
+  const result = await response.json()
+  assert.equal(result.token_type, 'Bearer')
+  const health = token => new Request('https://preview-fixture.invalid/oauth-health', {headers:{authorization:`Bearer ${token}`}})
+  assert.equal((await app.fetch(health('wrong'), h.env)).status, 401)
+  assert.equal((await app.fetch(health(result.access_token), h.env)).status, 200)
+  h.svcEnv.PREVIEW_FIXTURE_EXPIRES_AT = String(Date.now()-1)
+  assert.equal((await app.fetch(tokenRequest('preview-fixture-password'), h.env)).status, 503)
+  assert.equal((await app.fetch(health(result.access_token), h.env)).status, 503)
+  assert.equal(h.db.prepare('SELECT count(*) AS n FROM preview_execution_leases').get().n, 0)
+  h.db.close()
+})
+
+test('the approved OAuth2 timeout delays only the matching synthetic token request', async ({mock}) => {
+  const h = harness(), app = wrapPreviewFixture(fixture), waits = []
+  mock.method(globalThis, 'setTimeout', (handler, delay) => { waits.push(delay); queueMicrotask(handler) })
+  const tokenRequest = (scope, password = 'preview-fixture-password') => new Request('https://preview-fixture.invalid/oauth/token', {
+    method:'POST', headers:{'content-type':'application/x-www-form-urlencoded'},
+    body:new URLSearchParams({grant_type:'client_credentials', client_id:'preview-fixture-user', client_secret:password, scope}),
+  })
+  try {
+    assert.equal((await app.fetch(tokenRequest('preview-fixture-timeout'), h.env)).status, 200)
+    assert.deepEqual(waits, [])
+    h.env.PREVIEW_OAUTH2_TRACE_FIXTURE = 'true'
+    assert.equal((await app.fetch(tokenRequest('preview-fixture-timeout','wrong'), h.env)).status,401)
+    assert.equal((await app.fetch(tokenRequest('openid'), h.env)).status,200)
+    assert.deepEqual(waits, [])
+    assert.equal((await app.fetch(tokenRequest('preview-fixture-timeout'), h.env)).status,200)
+    assert.deepEqual(waits, [2500])
+    h.svcEnv.PREVIEW_FIXTURE_EXPIRES_AT = String(Date.now()-1)
+    assert.equal((await app.fetch(tokenRequest('preview-fixture-timeout'), h.env)).status,503)
+    assert.deepEqual(waits, [2500])
+    assert.equal(h.db.prepare('SELECT count(*) AS n FROM preview_execution_leases').get().n,0)
+  } finally { h.db.close() }
 })
 
 test('only the active fixed release can acquire and independent leases cannot be stolen', async () => {

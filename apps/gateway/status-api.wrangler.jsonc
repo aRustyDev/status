@@ -27,6 +27,7 @@
         "PREVIEW_BROWSER_ORIGIN": "",
         "PREVIEW_BROWSER_CLIENT_ID": "",
         "ENDPOINTS": "[]",
+        "OAUTH2_PROVIDERS": "[{\"id\":\"zitadel-woven\",\"name\":\"Zitadel\",\"url\":\"https://id.auth.woven/oauth/v2/token\"}]",
         "API_SCOPE": "status"
       },
       "d1_databases": [
