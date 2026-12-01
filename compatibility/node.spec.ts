@@ -1,7 +1,7 @@
 import { request } from '@playwright/test'
 import { DatabaseSync } from 'node:sqlite'
 import { join } from 'node:path'
-import { normalize, responseBody, writeCapture, type Observation } from './capture'
+import { normalize, responseBody, responseRawBody, writeCapture, type Observation } from './capture'
 import { ADMIN, ADMIN_URL, API_URL, STATUS_URL, apiAs, expect, ok, pageAs, setPublicLayout, test, waitUntilPublished } from '../e2e/fixtures'
 
 test('Node reader and operator exercise the incident routes', async ({ browser, adminApi }) => {
@@ -99,7 +99,8 @@ test('Node reader and operator exercise the incident routes', async ({ browser, 
               expect(incidentDelta).toBe(0)
             }
             const contentType = response.headers()['content-type'] ?? null
-            observations.push({ role, kind: variant.kind, method: variant.method, path: `/api/v1${variant.path}`, status: response.status(), location: response.headers()['location'] ?? null, contentType, body: responseBody(await response.text(), contentType), auditDelta, incidentDelta })
+            const bodyText = await response.text()
+            observations.push({ role, kind: variant.kind, method: variant.method, path: `/api/v1${variant.path}`, status: response.status(), location: response.headers()['location'] ?? null, contentType, body: responseBody(bodyText, contentType), rawBody: responseRawBody(bodyText, contentType), auditDelta, incidentDelta })
           }
         }
       }
@@ -110,7 +111,7 @@ test('Node reader and operator exercise the incident routes', async ({ browser, 
       await operatorPage.getByRole('button', { name: 'Create Incident' }).click()
       await expect(operatorPage.getByText('Compatibility browser draft').first()).toBeVisible()
       expect(operatorCalls).toContain('POST /api/v1/admin/incidents')
-      await writeCapture(process.env['COMPAT_NODE_OUTPUT'], normalize({ schemaVersion: 1, revision: process.env['COMPAT_REVISION'] ?? 'unversioned', browserCalls: { reader: [...new Set(calls)].sort(), operator: [...new Set(operatorCalls)].sort() }, observations }))
+      await writeCapture(process.env['COMPAT_NODE_OUTPUT'], { schemaVersion: 1, revision: process.env['COMPAT_REVISION'] ?? 'unversioned', browserCalls: normalize({ reader: [...new Set(calls)].sort(), operator: [...new Set(operatorCalls)].sort() }), observations })
     } finally {
       database.close()
     }

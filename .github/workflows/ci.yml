@@ -48,6 +48,9 @@ jobs:
       - name: Test temporary attestation recovery
         run: node --test scripts/attestation-recovery/*.test.cjs
 
+      - name: Test compatibility response sanitization
+        run: node --import tsx --test compatibility/capture.test.ts
+
       - name: Signatures of the installed packages
         run: bash scripts/attestation-recovery/audit-signatures.sh
 

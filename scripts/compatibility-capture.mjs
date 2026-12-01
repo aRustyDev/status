@@ -21,6 +21,8 @@ const revisions = [
 for (const [checkout, expected] of revisions) {
   const actual = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: checkout, encoding: 'utf8' }).trim()
   if (actual !== expected) throw new Error(`${checkout} is at ${actual}, expected ${expected}`)
+  const trackedChanges = execFileSync('git', ['status', '--porcelain=v1', '--untracked-files=no'], { cwd: checkout, encoding: 'utf8' })
+  if (trackedChanges.trim()) throw new Error(`${checkout} has modified tracked files; use a clean checkout for pinned evidence`)
   if (!existsSync(join(checkout, 'node_modules', '.bin', 'playwright'))) throw new Error(`Install dependencies in ${checkout} first`)
 }
 const copied = ['compatibility', 'playwright.compatibility.config.ts', 'playwright.worker-compatibility.config.ts']

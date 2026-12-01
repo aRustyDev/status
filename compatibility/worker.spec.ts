@@ -4,7 +4,7 @@ import { resolve } from 'node:path'
 import { build } from 'esbuild'
 import { exportJWK, generateKeyPair, SignJWT } from 'jose'
 import { Miniflare, convertV4MiniflareOptions } from 'miniflare'
-import { normalize, responseBody, writeCapture, type Observation } from './capture'
+import { normalize, responseBody, responseRawBody, writeCapture, type Observation } from './capture'
 
 // The baseline's gateway and scoped API entry points execute in workerd. The
 // only external service is a local signing key for synthetic Access users.
@@ -162,7 +162,7 @@ test('legacy and BSP routes preserve role and failed-write boundaries', async ({
               expect(auditDelta).toBe(1)
               expect(incidentDelta).toBe(1)
             }
-            observations[profile]!.push({ role, kind: variant.kind, method: variant.method, path: `${prefix}${variant.path}`, status: response.status, location: response.headers.get('location'), contentType, body: responseBody(body, contentType), auditDelta, incidentDelta })
+            observations[profile]!.push({ role, kind: variant.kind, method: variant.method, path: `${prefix}${variant.path}`, status: response.status, location: response.headers.get('location'), contentType, body: responseBody(body, contentType), rawBody: responseRawBody(body, contentType), auditDelta, incidentDelta })
           }
         }
       }
@@ -188,7 +188,7 @@ test('legacy and BSP routes preserve role and failed-write boundaries', async ({
     await expect(page.getByText('BSP browser draft').first()).toBeVisible()
     await page.waitForLoadState('networkidle')
     browserCalls['bsp-operator'] = [...new Set([...browserCalls['bsp-operator']!, ...seen])].sort()
-    await writeCapture(process.env['COMPAT_WORKER_OUTPUT'], normalize({ schemaVersion: 1, revision: process.env['COMPAT_REVISION'] ?? 'unversioned', browserCalls, observations }))
+    await writeCapture(process.env['COMPAT_WORKER_OUTPUT'], { schemaVersion: 1, revision: process.env['COMPAT_REVISION'] ?? 'unversioned', browserCalls: normalize(browserCalls), observations })
   } finally {
     await mf.dispose()
   }

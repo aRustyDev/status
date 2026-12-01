@@ -9,6 +9,7 @@ export type Observation = {
   location: string | null
   contentType: string | null
   body: unknown
+  rawBody: string
   auditDelta: number
   incidentDelta: number
 }
@@ -35,6 +36,33 @@ export function normalize(value: unknown, key = ''): unknown {
 export function responseBody(text: string, contentType: string | null): unknown {
   if (contentType?.includes('application/json')) return normalize(JSON.parse(text))
   return normalize(text)
+}
+
+// Preserve the wire formatting while replacing the same sensitive and unstable
+// values used in the structured body. JSON tokens are processed individually so
+// whitespace, property order and duplicate properties are left intact.
+export function responseRawBody(text: string, contentType: string | null): string {
+  if (!contentType?.includes('application/json')) return normalize(text) as string
+  let key = ''
+  let previousEnd = 0
+  const tokenPattern = /"(?:\\.|[^"\\])*"|-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?|true|false|null/g
+  const rawBody = text.replace(tokenPattern, (token: string, offset: number) => {
+    const gap = text.slice(previousEnd, offset)
+    previousEnd = offset + token.length
+    if (token.startsWith('"') && /^\s*:/.test(text.slice(previousEnd))) {
+      key = JSON.parse(token) as string
+      return token
+    }
+    if (gap.includes('[') || gap.includes('{')) key = ''
+    const original: unknown = JSON.parse(token)
+    const value = normalize(original, key)
+    key = ''
+    return Object.is(value, original) ? token : JSON.stringify(value)
+  })
+  if (JSON.stringify(JSON.parse(rawBody)) !== JSON.stringify(responseBody(text, contentType))) {
+    throw new Error('Sanitized wire body does not match the structured response')
+  }
+  return rawBody
 }
 
 export async function writeCapture(file: string | undefined, value: unknown): Promise<void> {
