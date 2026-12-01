@@ -101,7 +101,7 @@ before(async () => {
     miniflare = new Miniflare(convertV4MiniflareOptions({ modules: true, script: 'export default {fetch(){return new Response()}}', d1Databases: ['DB'] }))
     db = await miniflare.getD1Database('DB') as unknown as TestDatabase
     env.DB = db
-    for (const file of ['0001_board.sql', '0002_checks.sql', '0003_endpoint_registry.sql', '0004_aliases.sql', '0005_gatus_sources.sql', '0006_advanced_http.sql', '0007_idempotency.sql', '0008_monitor_tags.sql', '0008_vault.sql', '0009_monitor_auth.sql', '0009_channels.sql', '0009_actions.sql', '0010_monitor_alert_links.sql', '0010_notification_transition_state.sql', '0011_email_channels.sql', '0012_notification_delivery_state.sql', '0013_notification_unlink_cancel.sql', '0014_monitor_alert_channel_limit.sql', '0015_monitor_dependencies.sql', '0015_monitor_request.sql', '0016_dependency_observations.sql', '0017_monitor_action_links.sql', '0018_delivery_history.sql', '0018_subscribers.sql', '0019_subscriber_deliveries.sql', '0020_preview_subscribers.sql', '0021_preview_audit_scope.sql', '0022_preview_audit_events.sql']) {
+    for (const file of ['0001_board.sql', '0002_checks.sql', '0003_endpoint_registry.sql', '0004_aliases.sql', '0005_gatus_sources.sql', '0006_advanced_http.sql', '0007_idempotency.sql', '0008_monitor_tags.sql', '0008_vault.sql', '0009_monitor_auth.sql', '0009_channels.sql', '0009_actions.sql', '0010_monitor_alert_links.sql', '0010_notification_transition_state.sql', '0011_email_channels.sql', '0012_notification_delivery_state.sql', '0013_notification_unlink_cancel.sql', '0014_monitor_alert_channel_limit.sql', '0015_monitor_dependencies.sql', '0015_monitor_request.sql', '0016_dependency_observations.sql', '0017_monitor_action_links.sql', '0018_delivery_history.sql', '0018_monitor_auth_providers.sql', '0018_subscribers.sql', '0019_subscriber_deliveries.sql', '0020_preview_subscribers.sql', '0021_preview_audit_scope.sql', '0022_preview_audit_events.sql', '0023_preview_shared_audit_filter.sql']) {
       const sql = readFileSync(new URL(`../migrations/${file}`, import.meta.url), 'utf8').replace(/^\s*--[^\n]*$/gm, '')
       const parts = sql.split(/(?=CREATE TRIGGER |DROP TRIGGER )/)
       const statements = parts.shift()!.split(';').map(value => value.trim()).filter(Boolean)
@@ -134,11 +134,13 @@ before(async () => {
     sqlite.db.exec(readFileSync(new URL('../migrations/0015_monitor_request.sql', import.meta.url), 'utf8'))
     sqlite.db.exec(readFileSync(new URL('../migrations/0017_monitor_action_links.sql', import.meta.url), 'utf8'))
     sqlite.db.exec(readFileSync(new URL('../migrations/0018_delivery_history.sql', import.meta.url), 'utf8'))
+    sqlite.db.exec(readFileSync(new URL('../migrations/0018_monitor_auth_providers.sql', import.meta.url), 'utf8'))
     sqlite.db.exec(readFileSync(new URL('../migrations/0018_subscribers.sql', import.meta.url), 'utf8'))
     sqlite.db.exec(readFileSync(new URL('../migrations/0019_subscriber_deliveries.sql', import.meta.url), 'utf8'))
     sqlite.db.exec(readFileSync(new URL('../migrations/0020_preview_subscribers.sql', import.meta.url), 'utf8'))
     sqlite.db.exec(readFileSync(new URL('../migrations/0021_preview_audit_scope.sql', import.meta.url), 'utf8'))
     sqlite.db.exec(readFileSync(new URL('../migrations/0022_preview_audit_events.sql', import.meta.url), 'utf8'))
+    sqlite.db.exec(readFileSync(new URL('../migrations/0023_preview_shared_audit_filter.sql', import.meta.url), 'utf8'))
   }
   const keys = await generateKeyPair('RS256', { extractable: true })
   const jwk = { ...await exportJWK(keys.publicKey), kid: 'test-key', alg: 'RS256', use: 'sig' }
@@ -2274,23 +2276,23 @@ test('preview publication atomically queues only its lease-scoped subscribers', 
     assert.equal((await db.prepare("SELECT preview_scope FROM preview_audit_events WHERE entity_type='maintenance' AND entity_id=? AND action='create'").bind(secondMaintenanceId).first<{preview_scope:string}>())?.preview_scope,b)
     const auditLog = (await request('/api/v1/bsp/admin/audit-log?limit=100',adminToken)).body as unknown as {entries:Array<{entityId:string;entityType:string;diff:{previewScope?:string}}>}
     assert.ok(auditLog.entries.some(entry => entry.entityId === 'baseline-audit-fixture'))
-    assert.equal(auditLog.entries.find(entry => entry.entityId === maintenanceId)?.entityType,'preview_slot_1_maintenance')
-    assert.equal(auditLog.entries.find(entry => entry.entityId === maintenanceId)?.diff.previewScope,undefined)
+    assert.equal(auditLog.entries.find(entry => entry.entityId === `preview_slot_1:${maintenanceId}`)?.entityType,'maintenance')
+    assert.equal(auditLog.entries.find(entry => entry.entityId === `preview_slot_1:${maintenanceId}`)?.diff.previewScope,undefined)
     assert.equal(auditLog.entries.find(entry => entry.entityId === secondMaintenanceId)?.diff.previewScope,b)
     mutable.PREVIEW_SUBSCRIBER_SCOPE = a
     const firstLog = (await request('/api/v1/bsp/admin/audit-log?limit=100',adminToken)).body as unknown as typeof auditLog
     assert.ok(firstLog.entries.some(entry => entry.entityId === 'baseline-audit-fixture'))
     assert.equal(firstLog.entries.find(entry => entry.entityId === maintenanceId)?.diff.previewScope,a)
     assert.equal(firstLog.entries.filter(entry => entry.entityId === maintenanceId).length,1)
-    assert.equal(firstLog.entries.find(entry => entry.entityId === secondMaintenanceId)?.entityType,'preview_slot_2_maintenance')
-    assert.equal(firstLog.entries.find(entry => entry.entityId === secondMaintenanceId)?.diff.previewScope,undefined)
+    assert.equal(firstLog.entries.find(entry => entry.entityId === `preview_slot_2:${secondMaintenanceId}`)?.entityType,'maintenance')
+    assert.equal(firstLog.entries.find(entry => entry.entityId === `preview_slot_2:${secondMaintenanceId}`)?.diff.previewScope,undefined)
     delete mutable.PREVIEW_SUBSCRIBER_SCOPE
     delete mutable.PREVIEW_SUBSCRIBER_REQUIRED
     const baselineLog = (await request('/api/v1/bsp/admin/audit-log?limit=100',adminToken)).body as unknown as typeof auditLog
     assert.ok(baselineLog.entries.some(entry => entry.entityId === 'baseline-audit-fixture'))
-    for (const [eventId,expectedType] of [[maintenanceId,'preview_slot_1_maintenance'],[secondMaintenanceId,'preview_slot_2_maintenance']] as const) {
-      const event = baselineLog.entries.find(entry => entry.entityId === eventId)
-      assert.equal(event?.entityType,expectedType)
+    for (const [eventId,slot] of [[maintenanceId,1],[secondMaintenanceId,2]] as const) {
+      const event = baselineLog.entries.find(entry => entry.entityId === `preview_slot_${slot}:${eventId}`)
+      assert.equal(event?.entityType,'maintenance')
       assert.equal(event?.diff.previewScope,undefined)
     }
     assert.notEqual(secondMaintenanceId,maintenanceId)

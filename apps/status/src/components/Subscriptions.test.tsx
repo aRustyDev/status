@@ -203,6 +203,24 @@ describe('dialog focus', () => {
 })
 
 describe('subscription links', () => {
+  it('requests a new confirmation to resubscribe the signed-in email', async () => {
+    const user = userEvent.setup()
+    const fetchMock = vi.fn(async (url: string) => new Response(JSON.stringify(
+      url.endsWith('/preferences')
+        ? { type: 'email', email: 'r***@example.com', status: 'unsubscribed', events: ['incident.created'], monitorIds: [], tags: [] }
+        : { ok: true },
+    ), { status: url.endsWith('/preferences') ? 200 : 202 }))
+    vi.stubGlobal('fetch', fetchMock)
+    render(<SubscriptionLinkDialog link={{ mode: 'manage', token: '' }} options={options} onClose={() => {}} email="reader@example.com" />)
+
+    await user.click(await screen.findByRole('button', { name: 'Subscribe again' }))
+    expect(await screen.findByText(/check your inbox/i)).toBeInTheDocument()
+    const [url, init] = fetchMock.mock.calls[1] as unknown as [string, RequestInit]
+    expect(url).toBe('/api/v1/bsp/public/subscriptions')
+    expect(init.method).toBe('POST')
+    expect(JSON.parse(String(init.body))).toEqual({ type: 'email', email: 'reader@example.com', events: ['incident.created'], monitorIds: [], tags: [] })
+  })
+
   it('asks for confirmation before unsubscribing from the manage page', async () => {
     const user = userEvent.setup()
     const fetchMock = vi.fn(async () => new Response(JSON.stringify({
