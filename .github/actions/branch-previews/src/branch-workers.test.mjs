@@ -170,6 +170,41 @@ test('owned scheduled fixtures deploy their fence first and scheduler last witho
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
 
+test('approved OAuth2 trace fixtures trace only the monitoring API, probe and scheduler', () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'branch-workers-traces-test-'))
+  try {
+    const app = installation(), ref = 'refs/heads/schema/oauth2-traces'
+    const selector = `branch-${app.branchKey(ref)}`, stem = app.workerStem(selector, sha)
+    const expiresAt = Date.now() + 60000
+    const scheduling = createFixtureSchedulingConfigs({ ref, selector, sha,
+      database: { id:'id', name:app.schemaStem(ref,sha)+'-upgrade', owned:true },
+      inventoryDatabase:{id:'inventory',name:'inventory'}, sharedDatabaseIds:['dev','stage','prod'],
+      flagshipAppId:'flagship', runtimeDir:'/trusted/runtime', probeName:`${stem}-probe`, dir, expiresAt })
+    const isolatedFixture = {source:'/trusted/fixture.mjs',oauth2:true,probe:true,expiresAt,
+      wrappers:Object.fromEntries(['fixture','probe','probeScheduler'].map(id=>[id,path.join(dir,`trusted-${id}.mjs`)]))}
+    const workerSettings = { ...settings, previewEnvironment:'schema', databaseOwned:true, internalScheduling:scheduling, isolatedFixture }
+    const configure = options => createBranchConfigs({ settings:options, selector, sha, branchDir:'/feature', dir })
+    const config = id => JSON.parse(readFileSync(path.join(dir, `${id}.json`)))
+
+    const {order} = configure(workerSettings)
+    assert.ok(order.every(id => config(id).observability.traces === undefined))
+    assert.equal(config('fixture').vars, undefined)
+    configure({...workerSettings,isolatedFixture:{...isolatedFixture,oauth2Traces:true}})
+    const traced = order.filter(id=>config(id).observability.traces !== undefined)
+    assert.deepEqual(traced.sort(), ['monitoring','probe','probeScheduler'])
+    for (const id of traced) {
+      assert.deepEqual(config(id).observability.traces, { enabled:true, head_sampling_rate:1 })
+      assert.equal(config(id).workers_dev,false)
+      assert.equal(config(id).preview_urls,false)
+    }
+    assert.equal(config('fixture').vars.PREVIEW_OAUTH2_TRACE_FIXTURE,'true')
+    assert.equal(config('probe').vars.CHANNELS_READY,'false')
+    assert.equal(config('probe').vars.EMAIL_READY,'false')
+    assert.throws(() => configure({...workerSettings, previewEnvironment:'stage',
+      isolatedFixture:{...isolatedFixture,oauth2Traces:true}}), /OAuth2-only schema preview/)
+  } finally { rmSync(dir, {recursive:true,force:true}) }
+})
+
 test('subscriber fixtures keep the mail provider and fence in trusted private Workers', async () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'branch-workers-test-'))
   const app = installation(), ref = 'refs/heads/feat/subscriber', select = `branch-${app.branchKey(ref)}`, stem = app.workerStem(select, sha)

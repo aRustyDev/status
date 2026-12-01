@@ -24,6 +24,22 @@ test('OAuth2 fixture access requires an explicit boolean opt-in on the exact app
   assert.throws(() => fixturePolicy({branches:{[ref]:{...approval,oauth2:'true'}}}, ref, sha, now), /Invalid fixture approval/)
 })
 
+test('OAuth2 traces require an approved, unexpired OAuth2-only scheduled schema release', () => {
+  const ref = 'refs/heads/schema/oauth2-traces', now = 1800000000000
+  const approval = { sha, cas:false, oauth2:true, subscriber:false, probe:true, expiresAt:now+60000, artifacts }
+  const policy = (override = {}, branch = ref, commit = sha, time = now) =>
+    fixturePolicy({branches:{[branch]:{...approval,...override}}}, branch, commit, time)
+
+  assert.equal(policy().oauth2Traces, undefined)
+  assert.equal(policy({oauth2Traces:true}).oauth2Traces, true)
+  assert.equal(policy({oauth2Traces:true}, ref, 'b'.repeat(40)).enabled, false)
+  assert.equal(policy({oauth2Traces:true}, ref, sha, approval.expiresAt).enabled, false)
+  assert.throws(() => policy({oauth2Traces:true}, 'refs/heads/stage/oauth2-traces'), /Invalid fixture approval/)
+  for (const override of [{oauth2:false}, {probe:false}, {cas:true}, {subscriber:true}, {oauth2Traces:'true'}]) {
+    assert.throws(() => policy({oauth2Traces:true,...override}), /Invalid fixture approval/)
+  }
+})
+
 test('stale or expired opt-ins fall back to isolated schema without fixture privileges', () => {
   const now=1800000000000, sha='a'.repeat(40)
   for (const ref of ['refs/heads/feat/example','refs/heads/stage/example','refs/heads/schema/example']) {

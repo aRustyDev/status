@@ -28,6 +28,24 @@ The optional OAuth2 capability supplies a synthetic token provider and bearer-pr
 
 Fixture-capable action and reusable workflow references must be published and pinned in both layers before enabling the profile. Cron propagation may take up to 15 minutes; deployment success alone does not demonstrate a scheduled run. Ordinary previews remain subject to their original shared-database rules when not opted in.
 
+### OAuth2 failure traces
+
+The protected `oauth2Traces` capability defaults off. Grant it only to an exact `schema/` release with `oauth2` and `probe` enabled, `cas` and `subscriber` disabled, and a reviewed artifact hash set and expiry. The controller enables full trace sampling only on that release's private Monitoring API, probe, and probe scheduler. The receiver uses the existing release fence and the synthetic provider. It delays a valid token response by 2.5 seconds when the saved monitor requests the fixed synthetic scope `preview-fixture-timeout`.
+
+For predeployment review, manually dispatch the Reusable preview controller tests workflow on the exact `codex/` ref. Its `review-artifact` job builds the archive without the staging preview environment. Download `preview-review-<sha>` and run `describeFixtureArtifact` on the unpacked archive to produce the approval hashes. The reviewed SHA and hash set are both checked again by the deployment controller.
+
+Use a separate disposable check and Vault record for each case. Save and reopen each check, then keep its configuration revision fixed for the manual Test and scheduled sample. Verify the deployed SHA, selector, and owned D1 before making changes. Use a Status administrator in that preview database and the preview selector on every API request.
+
+| Case | Fixture setup | Boundary to verify |
+| --- | --- | --- |
+| OAuth2 provider rejection | Save with a dedicated synthetic Vault credential the provider rejects. | Look for the OAuth2 exchange on both paths. Record the actual result and whether the destination ran. |
+| Credential unavailable | Save and reopen with a disposable synthetic Vault record, then delete that record through the preview Vault API without editing the check. | Check whether Monitoring API returns an error before invoking the probe. Compare against the scheduled probe's Vault resolution and outcome. |
+| OAuth2 timeout | Save with valid synthetic credentials, the `preview-fixture-timeout` scope, one attempt, and a 1,000 ms request timeout. | Confirm the deadline on each path and record any incomplete or absent spans. |
+
+Query only the approved release's three traced Workers and the test window. Correlate the same check ID and revision using `monitor.check_id`, `monitor.revision`, and `monitor.execution`. Limit evidence to trace IDs, timing, outcome, HTTP status, and span names. Keep credentials, request headers, tokens, bodies, and sensitive URL parameters out of notes and artifacts. A manual API rejection may have a Monitoring API trace without a matching probe span. For an observation session, use Worker-scoped [Metadata Read-Only](https://developers.cloudflare.com/workers/authorization/workers/) on those three Workers. Cloudflare's [ad-hoc telemetry query](https://developers.cloudflare.com/api/resources/workers/subresources/observability/subresources/telemetry/methods/query/) lists `Observability Write` or `Workers Observability Write` for that API operation.
+
+After capturing evidence, disable the disposable checks. For the missing-credential case, clear its auth reference when disabling it so the save can pass credential validation. Let the controller drain the execution fence and retire the release, then verify removal of its route and owned resources. Record the observed comparisons and missing spans in issue #141.
+
 ## Browser viewer identity
 
 The staging operations, status, and monitoring API Workers accept a dedicated Access service token for viewer requests when their trusted deployment sets `DEPLOYMENT_ENVIRONMENT=staging`, `PREVIEW_BROWSER_ORIGIN` to the exact HTTPS origin, and `PREVIEW_BROWSER_CLIENT_ID` to its client ID. In each protected branch environment, use `previewBrowserOrigin` and `previewBrowserClientId` to populate new releases. The staging deployment templates set the environment marker. Keep the client secret in the launcher's secret store. The deployment-verification token has a separate purpose and identity.
