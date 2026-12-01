@@ -46,6 +46,7 @@ interface Env extends EmailChannelEnv {
   PREVIEW_EDITOR_CLIENT_ID?: string
   DEPLOYMENT_ENVIRONMENT?: string
   ENDPOINTS: string
+  OAUTH2_PROVIDERS?: string
   GATUS?: GatusBinding
   GATUS_REQUIRED?: string
   BACKUPS?: Fetcher
@@ -77,7 +78,7 @@ function serializeAdvancedConfig(env: Env, value: unknown, endpointId: string, e
   if (value === null) return null
   const config = parsePersistedHttpConfig(value, endpointId, 'validation', expectedStatus)
   if (!config) return bad('Invalid advanced check settings')
-  const endpoint = parseEndpoints(env.ENDPOINTS).get(endpointId)
+  const endpoint = parseEndpoints(env.ENDPOINTS, env.OAUTH2_PROVIDERS).get(endpointId)
   if (!endpoint || !requestAllowedForEndpoint(config, endpoint)) return bad('Request settings are not approved for this destination')
   if ((config.headers || config.body !== undefined || config.vaultHeaders || config.method?.toUpperCase() === 'POST') && env.MONITOR_REQUEST_READY !== 'true') throw new HttpError(503, 'Monitor request settings are unavailable')
   const serialized = JSON.stringify(value)
@@ -100,7 +101,7 @@ async function validateMonitorAuth(env: Env, value: unknown, endpointId: string)
   const parsed = parseVaultHttpAuth(auth)
   if (!parsed) return bad('Invalid monitor authentication')
   if (env.MONITOR_AUTH_READY !== 'true') throw new HttpError(503, 'Monitor authentication is unavailable')
-  const endpoint = parseEndpoints(env.ENDPOINTS).get(endpointId)
+  const endpoint = parseEndpoints(env.ENDPOINTS, env.OAUTH2_PROVIDERS).get(endpointId)
   if (!endpoint || new URL(endpoint.url).protocol !== 'https:') return bad('Monitor authentication requires an approved HTTPS destination')
   if (parsed.type !== 'basic') {
     if ((parsed.type === 'oauth2' ? env.MONITOR_OAUTH2_READY : env.MONITOR_CAS_READY) !== 'true') throw new HttpError(503, 'Authentication mode is unavailable')
@@ -396,7 +397,7 @@ async function listComponents(db: D1Database, incidents: Json[], maintenance: Js
   const gatus = env.GATUS && catalog.length ? await getGatusSnapshot(env.GATUS, catalog) : undefined
   if (sourceRows.length && (!env.GATUS || !gatus?.available)) console.error(JSON.stringify({ event: 'gatus_snapshot_unavailable' }))
   const gatusById = new Map(gatus?.monitors.map(monitor => [monitor.sourceId, monitor]) ?? [])
-  const configured = parseEndpoints(env.ENDPOINTS)
+  const configured = parseEndpoints(env.ENDPOINTS, env.OAUTH2_PROVIDERS)
   const fingerprints = new Map(await Promise.all([...configured].map(async ([id, endpoint]) => [id, await endpointFingerprint(endpoint)] as const)))
   const severity: Record<string, number> = { operational: 0, unknown: 1, affected: 1.5, degraded: 2, down: 3 }
   return rows.results.map(row => {
@@ -443,7 +444,7 @@ function serializeMonitorTags(value: unknown): string {
 
 function approvedEndpoints(env: Env): Endpoint[] {
   try {
-    return [...parseEndpoints(env.ENDPOINTS).values()]
+    return [...parseEndpoints(env.ENDPOINTS, env.OAUTH2_PROVIDERS).values()]
   } catch { throw new Error('Invalid ENDPOINTS configuration') }
 }
 
@@ -903,7 +904,7 @@ async function bspApi(request: Request, env: Env, user: User, path: string, rece
     const [activeIncidents, windows] = await Promise.all([listIncidents(db, false), listMaintenance(db, false)])
     const components = await listComponents(db, activeIncidents, windows, env)
     await refreshAliases()
-    const endpoints = admin ? parseEndpoints(env.ENDPOINTS) : new Map()
+    const endpoints = admin ? parseEndpoints(env.ENDPOINTS, env.OAUTH2_PROVIDERS) : new Map()
     const alertLinks = admin && user.role === 'admin'
       ? (await db.prepare('SELECT component_id,channel_id FROM monitor_notification_channels ORDER BY channel_id').all<{component_id:string;channel_id:string}>()).results : []
     const dependencyLinks = admin && user.role === 'admin'
@@ -953,7 +954,7 @@ async function bspApi(request: Request, env: Env, user: User, path: string, rece
     const check = await stmt(db, `SELECT c.endpoint_id, c.enabled, r.fingerprint FROM http_checks c
       LEFT JOIN endpoint_registry r ON r.endpoint_id = c.endpoint_id WHERE c.component_id = ?`, component)
       .first<{endpoint_id:string;enabled:number;fingerprint:string | null}>()
-    const configured = check ? parseEndpoints(env.ENDPOINTS).get(check.endpoint_id) : undefined
+    const configured = check ? parseEndpoints(env.ENDPOINTS, env.OAUTH2_PROVIDERS).get(check.endpoint_id) : undefined
     const matches = check?.enabled && check.fingerprint && configured && await endpointFingerprint(configured) === check.fingerprint
     return matches ? await stmt(db, `SELECT r.completed_at, COALESCE(r.effective_status, r.status) AS status, r.http_status, r.latency_ms FROM http_check_results r
       JOIN http_checks c ON c.id = r.check_id AND c.config_version = r.config_version

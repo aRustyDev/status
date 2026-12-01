@@ -1691,6 +1691,24 @@ test('local vault authorizes admins, encrypts values, rotates and deletes withou
   assert.equal((await request(base,adminToken)).response.status,503)
 })
 
+test('endpoint API exposes only the approved referenced OAuth2 provider identity', async () => {
+  const providerEnv = env as typeof env & { OAUTH2_PROVIDERS?: string; MONITOR_OAUTH2_READY?: string }
+  const previousEndpoints = env.ENDPOINTS
+  providerEnv.OAUTH2_PROVIDERS = JSON.stringify([{ id: 'zitadel', name: 'Zitadel', url: 'https://id.example.test/token' }])
+  providerEnv.MONITOR_OAUTH2_READY = 'true'
+  env.ENDPOINTS = JSON.stringify([{ id: 'target', name: 'Target', url: 'https://target.example/', authProviders: { oauth2: { providerRef: 'zitadel' } } }])
+  try {
+    const { response, body } = await request('/api/v1/bsp/admin/endpoints', adminToken)
+    assert.equal(response.status, 200)
+    assert.deepEqual(body, [{ id: 'target', name: 'Target', authProviders: { oauth2: { id: 'zitadel', name: 'Zitadel' } } }])
+    assert.doesNotMatch(JSON.stringify(body), /id\.example\.test|target\.example/)
+  } finally {
+    env.ENDPOINTS = previousEndpoints
+    delete providerEnv.OAUTH2_PROVIDERS
+    delete providerEnv.MONITOR_OAUTH2_READY
+  }
+})
+
 test('monitor Vault Basic auth accepts only saved, authorized HTTPS references and tests the saved version', async () => {
   const key = () => `${Date.now()}.${crypto.randomUUID()}`
   env.VAULT_ENCRYPTION_KEY = 'ab'.repeat(32)

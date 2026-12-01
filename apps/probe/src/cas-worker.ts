@@ -2,7 +2,7 @@ import { endpointFingerprint, parseEndpoints, type Endpoint } from '../../worker
 import type { MonitorCredentialSnapshot } from '../../worker/src/vault-resolver'
 import { parsePersistedHttpConfig } from './http-monitor'
 
-type Environment = { DB: D1Database; ENDPOINTS: string; MONITOR_AUTH_READY?: string; MONITOR_CAS_READY?: string; [binding: string]: unknown }
+type Environment = { DB: D1Database; ENDPOINTS: string; OAUTH2_PROVIDERS?: string; MONITOR_AUTH_READY?: string; MONITOR_CAS_READY?: string; [binding: string]: unknown }
 class CredentialUnavailable extends Error {}
 
 type Stage = 'grant' | 'ticket' | 'callback' | 'target'
@@ -34,7 +34,7 @@ async function handle(request: Request, env: Environment, timings: Timings): Pro
   if (!input || Object.keys(input).some(key => !['checkId', 'checkVersion', 'credential'].includes(key)) || typeof input.checkId !== 'string' || !Number.isSafeInteger(input.checkVersion)) throw new CredentialUnavailable()
   const check = await env.DB.prepare('SELECT id, endpoint_id, expected_status, config_version, advanced_config FROM http_checks WHERE id=? AND config_version=?').bind(input.checkId, input.checkVersion).first<SavedCheck>()
   if (!check?.advanced_config) throw new CredentialUnavailable()
-  const endpoints = parseEndpoints(env.ENDPOINTS)
+  const endpoints = parseEndpoints(env.ENDPOINTS, env.OAUTH2_PROVIDERS)
   const endpoint = endpoints.get(check.endpoint_id)
   if (!endpoint || new URL(endpoint.url).protocol !== 'https:') throw new CredentialUnavailable()
   const fingerprint = await endpointFingerprint(endpoint)

@@ -51,9 +51,7 @@ function Shell({ identity, capabilities }: { identity: Identity; capabilities: C
     <nav aria-label="Administration" className="flex-1 px-3 overflow-y-auto pb-2">
       {ALL_SECTIONS.map(section => <section key={section.label} className="mt-4">
         <h2 className="px-4 pb-1 font-mono uppercase tracking-widest text-xs">{section.label}</h2>
-        {section.items.map(item => (item.to === '/admin/delivery-history'
-          ? identity.role === 'admin' && supported.has('/admin/actions')
-          : supported.has(item.to) && (item.minRole !== 'admin' || identity.role === 'admin' || (item.to === '/admin/actions' && identity.previewActionsEditor === true)))
+        {section.items.map(item => supported.has(item.to) && (item.minRole !== 'admin' || identity.role === 'admin' || (item.to === '/admin/actions' && identity.previewActionsEditor === true))
           ? <Link key={item.to} className="admin-nav-item" to={item.to} onClick={() => setDrawerOpen(false)}>
               <span className="material-symbols-outlined" aria-hidden="true">{item.icon}</span>{item.label}
             </Link>
@@ -143,7 +141,6 @@ export default function App() {
             <Route path="maintenance" element={capabilities.supportedRoutes.includes("/admin/maintenance") ? <Maintenance /> : <Unavailable />} />
             <Route path="delivery-history" element={identity.role === 'admin' && capabilities.supportedRoutes.includes('/admin/delivery-history') ? <DeliveryHistory /> : <Unavailable />} />
             <Route path="actions" element={(identity.role === 'admin' || identity.previewActionsEditor === true) && capabilities.supportedRoutes.includes('/admin/actions') ? <Actions readOnly={identity.previewActionsEditor === true && identity.previewActionsEditorWrite !== true} previewWriter={identity.previewActionsEditorWrite === true} /> : <Unavailable />} />
-            <Route path="delivery-history" element={identity.role === 'admin' && capabilities.supportedRoutes.includes('/admin/actions') ? <DeliveryHistory /> : <Unavailable />} />
             <Route path="notifications" element={identity.role === 'admin' && capabilities.supportedRoutes.includes('/admin/notifications') ? <Notifications /> : <Unavailable />} />
             <Route path="vault" element={identity.role === 'admin' && capabilities.supportedRoutes.includes("/admin/vault") ? <Vault /> : <Unavailable />} />
             <Route path="users" element={identity.role === 'admin' && capabilities.supportedRoutes.includes('/admin/users') ? <Users key={identity.id} identityId={identity.id} /> : <Unavailable />} />

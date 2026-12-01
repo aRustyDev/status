@@ -56,6 +56,32 @@ test('provider configuration is part of the approved destination identity', asyn
   assert.throws(() => endpoint({ cas: { ...provider, url: 'http://auth.test/' } }))
 })
 
+test('OAuth2 catalog references resolve to approved providers and preserve fingerprints', async () => {
+  const { parseEndpoints, parseOAuth2Providers, endpointFingerprint } = await import('../../worker/src/endpoint-config.ts')
+  const provider = { id: 'zitadel', name: 'Zitadel', url: 'https://id.example.test/oauth/v2/token' }
+  const target = { id: 'a', name: 'A', url: 'https://example.test/' }
+  const catalog = JSON.stringify([provider])
+  const referenced = parseEndpoints(JSON.stringify([{ ...target, authProviders: { oauth2: { providerRef: provider.id } } }]), catalog).get('a')!
+  const embedded = parseEndpoints(JSON.stringify([{ ...target, authProviders: { oauth2: provider } }])).get('a')!
+  assert.deepEqual(referenced, embedded)
+  assert.equal(await endpointFingerprint(referenced), await endpointFingerprint(embedded))
+  assert.throws(() => parseEndpoints(JSON.stringify([{ ...target, authProviders: { oauth2: { providerRef: 'unknown' } } }]), catalog), /Unknown OAuth2/)
+  assert.throws(() => parseEndpoints(JSON.stringify([{ ...target, authProviders: { oauth2: { providerRef: provider.id, url: 'https://evil.test/' } } }]), catalog), /Invalid OAuth2/)
+  assert.throws(() => parseOAuth2Providers(JSON.stringify([provider, provider])), /Duplicate/)
+  assert.throws(() => parseOAuth2Providers(JSON.stringify([{ ...provider, url: 'https://id.example.test/token?secret=x' }])))
+})
+
+test('endpoint synchronization rejects inconsistent OAuth2 catalogs', async () => {
+  const config = (providers: unknown[]) => ({ env: { staging: {
+    vars: { ENDPOINTS: '[]', OAUTH2_PROVIDERS: JSON.stringify(providers) },
+    d1_databases: [{ binding: 'DB', database_id: 'staging-db' }],
+  } } })
+  const provider = { id: 'zitadel', name: 'Zitadel', url: 'https://id.example.test/token' }
+  await assert.rejects(buildSyncSql(config([provider]), config([]), 'staging'), /OAuth2 provider catalogs differ/)
+  await assert.rejects(buildSyncSql(config([provider]), config([provider]), 'staging', config([])), /CAS Worker OAuth2 provider catalog differs/)
+  assert.match(await buildSyncSql(config([provider]), config([provider]), 'staging', config([provider])), /DELETE FROM endpoint_registry/)
+})
+
 test('authentication parser and request policy enforce provider scope and CAS restrictions', async () => {
   const { parsePersistedHttpConfig, requestAllowedForEndpoint } = await import('../src/http-monitor.ts')
   const { parseEndpoints } = await import('../../worker/src/endpoint-config.ts')

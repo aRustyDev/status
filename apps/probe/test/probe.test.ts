@@ -1080,7 +1080,8 @@ test('saved OAuth2 and CAS checks share manual and scheduled execution and redac
   sqlite.prepare("INSERT INTO vault_secrets(id,vault_id,name,type,ciphertext,nonce,created_at,updated_at) VALUES (2,1,'fixture','userpass',?,?,?,?)").run(b64(new Uint8Array(ciphertext)), b64(nonce), now, now)
   const endpoint = { id: 'endpoint-0', name: 'Fixture', url: 'https://target.example/health', authProviders: { oauth2: { id: 'oauth', name: 'OAuth', url: 'https://auth.example/token' }, cas: { id: 'cas', name: 'CAS', url: 'https://auth.example/v1/tickets' } } }
   sqlite.prepare('UPDATE endpoint_registry SET fingerprint=? WHERE endpoint_id=?').run(await endpointFingerprint(endpoint), endpoint.id)
-  const runtime = { ...env, ENDPOINTS: JSON.stringify([endpoint]), VAULT_ENCRYPTION_KEY: keyHex, MONITOR_AUTH_READY: 'true', MONITOR_OAUTH2_READY: 'true', MONITOR_CAS_READY: 'true' }
+  const referencedEndpoint = { ...endpoint, authProviders: { ...endpoint.authProviders, oauth2: { providerRef: 'oauth' } } }
+  const runtime = { ...env, ENDPOINTS: JSON.stringify([referencedEndpoint]), OAUTH2_PROVIDERS: JSON.stringify([endpoint.authProviders.oauth2]), VAULT_ENCRYPTION_KEY: keyHex, MONITOR_AUTH_READY: 'true', MONITOR_OAUTH2_READY: 'true', MONITOR_CAS_READY: 'true' }
   const connected = { ...runtime, CAS_PROBE: { fetch: (request: Request) => casWorker.fetch(request, runtime as never) } }
   let calls: string[] = []
   const spans: { name: string; attributes: Record<string, unknown> }[] = []

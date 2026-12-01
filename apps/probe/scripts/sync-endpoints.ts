@@ -1,9 +1,9 @@
 /** Print reviewed SQL for an explicit D1 endpoint-registry synchronization. */
 import { readFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
-import { endpointFingerprint, parseEndpoints, type Endpoint } from '../../worker/src/endpoint-config'
+import { endpointFingerprint, parseEndpoints, parseOAuth2Providers, type Endpoint } from '../../worker/src/endpoint-config'
 
-type Config = { env?: Record<string, { vars?: { ENDPOINTS?: string }; d1_databases?: { binding: string; database_id: string }[]; vpc_services?: { binding: string; service_id: string }[]; services?: { binding: string; service: string; environment?: string; entrypoint?: string }[] }> }
+type Config = { env?: Record<string, { vars?: { ENDPOINTS?: string; OAUTH2_PROVIDERS?: string }; d1_databases?: { binding: string; database_id: string }[]; vpc_services?: { binding: string; service_id: string }[]; services?: { binding: string; service: string; environment?: string; entrypoint?: string }[] }> }
 
 function sqlString(value: string): string { return `'${value.replaceAll("'", "''")}'` }
 
@@ -17,13 +17,17 @@ export async function buildSyncSql(board: Config, probe: Config, environment: st
   const boardConfig = boardEnv.vars?.ENDPOINTS
   const probeConfig = probeEnv.vars?.ENDPOINTS
   if (!boardConfig?.trim() || !probeConfig?.trim()) throw new Error('Both workers require explicit ENDPOINTS; use [] for an empty catalog')
-  const boardEndpoints = parseEndpoints(boardConfig)
-  const probeEndpoints = parseEndpoints(probeConfig)
+  const catalog = (value?: string) => JSON.stringify([...parseOAuth2Providers(value)].sort(([a], [b]) => a.localeCompare(b)))
+  if (catalog(boardEnv.vars?.OAUTH2_PROVIDERS) !== catalog(probeEnv.vars?.OAUTH2_PROVIDERS)) throw new Error('OAuth2 provider catalogs differ')
+  const configuredCas = casWorker?.env?.[environment]
+  if (configuredCas && catalog(configuredCas.vars?.OAUTH2_PROVIDERS) !== catalog(probeEnv.vars?.OAUTH2_PROVIDERS)) throw new Error('CAS Worker OAuth2 provider catalog differs')
+  const boardEndpoints = parseEndpoints(boardConfig, boardEnv.vars?.OAUTH2_PROVIDERS)
+  const probeEndpoints = parseEndpoints(probeConfig, probeEnv.vars?.OAUTH2_PROVIDERS)
   if (boardEndpoints.size !== probeEndpoints.size) throw new Error('Worker endpoint lists differ')
   const usesCas = [...probeEndpoints.values()].some(endpoint => endpoint.authProviders?.cas)
   const casEnv = usesCas ? casWorker?.env?.[environment] : undefined
   if (usesCas && (!casEnv || database(casEnv) !== id || !casEnv.vars?.ENDPOINTS?.trim())) throw new Error('CAS Worker database and endpoint settings must match the probe')
-  const casEndpoints = casEnv ? parseEndpoints(casEnv.vars!.ENDPOINTS!) : undefined
+  const casEndpoints = casEnv ? parseEndpoints(casEnv.vars!.ENDPOINTS!, casEnv.vars?.OAUTH2_PROVIDERS) : undefined
   if (casEndpoints && casEndpoints.size !== probeEndpoints.size) throw new Error('CAS Worker endpoint list differs')
   const checkBinding = (target: { binding?: string; serviceId?: string }, workerEnv: NonNullable<typeof boardEnv>, message: string) => {
     if (!target.binding) return

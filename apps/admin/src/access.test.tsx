@@ -140,8 +140,8 @@ it.each([
 })
 
 it.each([
-  ['operator', ['/admin/', '/admin/actions']],
-  ['admin', ['/admin/']],
+  ['operator', ['/admin/', '/admin/actions', '/admin/delivery-history']],
+  ['admin', ['/admin/', '/admin/actions']],
 ])('keeps action delivery history unavailable for %s without its role and capability', async (role, supportedRoutes) => {
   vi.mocked(api.get).mockImplementation(async (path: string) => {
     if (path === '/auth/me') return { id: 'identity', email: 'test@example.com', role }
@@ -151,7 +151,47 @@ it.each([
   window.history.replaceState({}, '', '/admin/delivery-history?tab=actions')
   render(<App />)
   expect(await screen.findByText('This feature is unavailable.')).toBeInTheDocument()
-  expect(api.get).not.toHaveBeenCalledWith('/admin/actions/runs')
+  expect(api.get).not.toHaveBeenCalledWith(expect.stringMatching(/^\/admin\/delivery-history\/actions(?:[/?]|$)/))
+})
+
+it('keeps notification delivery history available when Actions is unavailable', async () => {
+  vi.mocked(api.get).mockImplementation(async (path: string) => {
+    if (path === '/auth/me') return { id: 'identity', email: 'test@example.com', role: 'admin' }
+    if (path === '/capabilities') return { supportedRoutes: ['/admin/', '/admin/delivery-history'] }
+    if (path.startsWith('/admin/delivery-history/notifications?')) return { items: [], total: 0, page: 1, pages: 1, filters: [] }
+    throw new Error(`Unexpected request ${path}`)
+  })
+  window.history.replaceState({}, '', '/admin/delivery-history')
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><App /></QueryClientProvider>)
+  expect(await screen.findByRole('heading', { name: 'Delivery history' })).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: /Delivery history/i })).toBeInTheDocument()
+})
+
+it.each([false, true])('opens only the scoped preview Actions editor (write: %s)', async previewActionsEditorWrite => {
+  vi.mocked(api.get).mockImplementation(async (path: string) => {
+    if (path === '/auth/me') return { id: 'preview-editor', email: 'preview-editor@automation.invalid', role: 'viewer', previewActionsEditor: true, previewActionsEditorWrite }
+    if (path === '/capabilities') return { supportedRoutes: ['/admin/', '/admin/actions'] }
+    if (path === '/admin/actions') return []
+    if (path === '/admin/actions/destinations') return [{ id: 'issue14-isolated-sink', name: 'Issue 14 isolated sink' }]
+    throw new Error(`Unexpected request ${path}`)
+  })
+  window.history.replaceState({}, '', '/admin/actions')
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><App /></QueryClientProvider>)
+  expect(await screen.findByRole('heading', { name: 'Actions' })).toBeInTheDocument()
+  expect(await screen.findByText(previewActionsEditorWrite ? /Isolated preview for editor testing only/ : /Read-only isolated preview/)).toHaveTextContent('Action')
+  expect(screen.queryByRole('link', { name: 'Run history' })).not.toBeInTheDocument()
+})
+
+it('keeps delivery history unavailable to the scoped preview editor', async () => {
+  vi.mocked(api.get).mockImplementation(async (path: string) => {
+    if (path === '/auth/me') return { id: 'preview-editor', email: 'preview-editor@automation.invalid', role: 'viewer', previewActionsEditor: true, previewActionsEditorWrite: true }
+    if (path === '/capabilities') return { supportedRoutes: ['/admin/', '/admin/actions', '/admin/delivery-history'] }
+    throw new Error(`Unexpected request ${path}`)
+  })
+  window.history.replaceState({}, '', '/admin/delivery-history?tab=actions')
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><App /></QueryClientProvider>)
+  expect(await screen.findByText('This feature is unavailable.')).toBeInTheDocument()
+  expect(api.get).not.toHaveBeenCalledWith(expect.stringMatching(/^\/admin\/delivery-history\/actions(?:[/?]|$)/))
 })
 
 it.each([

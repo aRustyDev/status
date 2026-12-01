@@ -4,6 +4,7 @@ import path from 'node:path'
 import { installation } from './installation.mjs'
 import { fixtureCatalog } from './fixture-catalog.mjs'
 
+const traceObservability = { enabled: true, traces: { enabled: true, head_sampling_rate: 1 } }
 const allowedBindings = new Set(['r2_buckets','kv_namespaces','hyperdrive','analytics_engine_datasets','durable_objects','queues','send_email'])
 
 export function createBranchConfigs({ settings, selector, sha, branchDir, dir, subscriber = null, appId }) {
@@ -14,10 +15,15 @@ export function createBranchConfigs({ settings, selector, sha, branchDir, dir, s
   const names = Object.fromEntries(Object.entries(components).map(([id,c]) => [id, stem + '-' + c.suffix]))
   const order = Object.keys(components)
   const fixture = settings.isolatedFixture
+  const oauth2Traces = fixture?.oauth2Traces === true
   if (fixture && subscriber) throw new Error('Legacy subscriber approval and isolated fixtures are mutually exclusive')
   if (fixture) {
     if (settings.databaseOwned !== true || !settings.d1DatabaseId || !settings.d1DatabaseName) throw new Error('Isolated fixtures require an owned database')
-    if (typeof fixture !== 'object' || Array.isArray(fixture) || Object.keys(fixture).some(key => !['source','casSource','wrappers','subscriber','probe','expiresAt'].includes(key)) || !path.isAbsolute(fixture.source || '') || (fixture.casSource !== undefined && !path.isAbsolute(fixture.casSource)) || (fixture.subscriber !== undefined && typeof fixture.subscriber !== 'boolean') || (fixture.probe !== undefined && typeof fixture.probe !== 'boolean')) throw new Error('Invalid isolated fixture source')
+    if (typeof fixture !== 'object' || Array.isArray(fixture) || Object.keys(fixture).some(key => !['source','casSource','oauth2','oauth2Traces','wrappers','subscriber','probe','expiresAt'].includes(key)) || !path.isAbsolute(fixture.source || '') || (fixture.casSource !== undefined && !path.isAbsolute(fixture.casSource)) || (fixture.oauth2 !== undefined && typeof fixture.oauth2 !== 'boolean') || (fixture.subscriber !== undefined && typeof fixture.subscriber !== 'boolean') || (fixture.probe !== undefined && typeof fixture.probe !== 'boolean')) throw new Error('Invalid isolated fixture source')
+    if (fixture.oauth2Traces !== undefined && typeof fixture.oauth2Traces !== 'boolean') throw new Error('Invalid OAuth2 fixture trace setting')
+    if (oauth2Traces && (settings.previewEnvironment !== 'schema' || fixture.oauth2 !== true || fixture.probe !== true || fixture.casSource || fixture.subscriber)) {
+      throw new Error('OAuth2 fixture traces require a scheduled OAuth2-only schema preview')
+    }
     if (fixture.casSource && path.resolve(fixture.casSource) !== path.resolve(branchDir, 'workers', 'cas.mjs')) throw new Error('CAS source must be the feature artifact')
     if (!Number.isSafeInteger(fixture.expiresAt) || fixture.expiresAt <= Date.now() || fixture.expiresAt > Date.now()+48*3600_000) throw new Error('Invalid fixture approval expiry')
     const wrappers = fixture.wrappers
@@ -33,16 +39,17 @@ export function createBranchConfigs({ settings, selector, sha, branchDir, dir, s
     names.fixture = `${stem}-fixture`
     if (fixture.casSource) names.cas = `${stem}-cas`
     const shared = { compatibility_date: compatibilityDate, workers_dev: false, preview_urls: false, observability: { enabled: true }, d1_databases: [{ binding: 'DB', database_id: settings.d1DatabaseId, database_name: settings.d1DatabaseName }], triggers: { crons: [] } }
-    writeFileSync(path.join(dir, 'fixture.json'), JSON.stringify({ ...shared, name: names.fixture, main: fixture.wrappers.fixture, services:[{binding:'PREVIEW_FENCE',service:`${stem}-fence`}] }), { mode: 0o600 })
+    writeFileSync(path.join(dir, 'fixture.json'), JSON.stringify({ ...shared, name: names.fixture, main: fixture.wrappers.fixture, ...(oauth2Traces ? { vars:{ PREVIEW_OAUTH2_TRACE_FIXTURE:'true' } } : {}), services:[{binding:'PREVIEW_FENCE',service:`${stem}-fence`}] }), { mode: 0o600 })
     // Services must exist before the Workers which consume them.
     order.unshift('fixture')
   }
   for (const key of Object.keys(settings.resourceBindings || {})) if (!Object.hasOwn(names,key)) throw new Error('Unexpected component binding')
   const fixtureService = fixture && { binding: 'PREVIEW_FIXTURE', service: names.fixture }
-  const catalog = fixture && fixtureCatalog(names.fixture, sha, Boolean(fixture.casSource))
+  const catalog = fixture && fixtureCatalog(names.fixture, sha, Boolean(fixture.casSource), fixture.oauth2 === true)
   const fixtureEndpoints = fixture && JSON.stringify(catalog.endpoints)
+  const fixtureProviders = fixture?.oauth2 ? JSON.stringify(catalog.oauth2Providers) : undefined
   if (fixture?.casSource) {
-    const config = { name: names.cas, main: fixture.casSource, compatibility_date: compatibilityDate, workers_dev: false, preview_urls: false, observability: { enabled: true }, d1_databases: [{ binding: 'DB', database_id: settings.d1DatabaseId, database_name: settings.d1DatabaseName }], triggers: { crons: [] }, vars: { ENDPOINTS: fixtureEndpoints, MONITOR_AUTH_READY: 'true', MONITOR_CAS_READY: 'true' }, services: [fixtureService] }
+    const config = { name: names.cas, main: fixture.casSource, compatibility_date: compatibilityDate, workers_dev: false, preview_urls: false, observability: { enabled: true }, d1_databases: [{ binding: 'DB', database_id: settings.d1DatabaseId, database_name: settings.d1DatabaseName }], triggers: { crons: [] }, vars: { ENDPOINTS: fixtureEndpoints, ...(fixtureProviders ? { OAUTH2_PROVIDERS:fixtureProviders, MONITOR_OAUTH2_READY:'true' } : {}), MONITOR_AUTH_READY: 'true', MONITOR_CAS_READY: 'true' }, services: [fixtureService] }
     writeFileSync(path.join(dir, 'cas.json'), JSON.stringify(config), { mode: 0o600 })
     order.splice(1, 0, 'cas')
   }
@@ -70,7 +77,7 @@ export function createBranchConfigs({ settings, selector, sha, branchDir, dir, s
     names.fence = scheduledNames.fence
     if (fixture.probe) names.probeScheduler = scheduledNames.probeScheduler
     writeFileSync(path.join(dir, 'fence.json'), JSON.stringify(fence), { mode: 0o600 })
-    if (fixture.probe) writeFileSync(path.join(dir, 'probeScheduler.json'), JSON.stringify({ ...scheduler, main: fixture.wrappers.probeScheduler }), { mode: 0o600 })
+    if (fixture.probe) writeFileSync(path.join(dir, 'probeScheduler.json'), JSON.stringify({ ...scheduler, main: fixture.wrappers.probeScheduler, ...(oauth2Traces ? { observability: traceObservability } : {}) }), { mode: 0o600 })
     // No release can execute until the controller finishes activation.
     order.unshift('fence')
     if (fixture.probe) order.push('probeScheduler')
@@ -116,6 +123,7 @@ export function createBranchConfigs({ settings, selector, sha, branchDir, dir, s
       if (services.some(service => ['PREVIEW_FIXTURE', 'CAS_PROBE'].includes(service.binding))) throw new Error('Conflicting fixture service')
       services.push(fixtureService)
       vars.ENDPOINTS = fixtureEndpoints
+      if (fixtureProviders) { vars.OAUTH2_PROVIDERS = fixtureProviders; vars.MONITOR_AUTH_READY = 'true'; vars.MONITOR_OAUTH2_READY = 'true' }
       vars.CHANNELS_READY = 'false'
       vars.EMAIL_READY = 'false'
       if (id === 'api' || id === 'probe') {
@@ -133,7 +141,8 @@ export function createBranchConfigs({ settings, selector, sha, branchDir, dir, s
         if (id === 'probe') services.push({ binding: 'CAS_PROBE', service: names.cas })
       }
     }
-    const config = {name:names[id], main:path.join(branchDir, 'workers', id + '.mjs'), compatibility_date:compatibilityDate, workers_dev:false, preview_urls:false, observability:{enabled:true}, vars, services, triggers:{crons:[]} }
+    const observability = oauth2Traces && (id === 'monitoring' || id === 'probe') ? traceObservability : { enabled: true }
+    const config = {name:names[id], main:path.join(branchDir, 'workers', id + '.mjs'), compatibility_date:compatibilityDate, workers_dev:false, preview_urls:false, observability, vars, services, triggers:{crons:[]} }
     if (fixture?.wrappers?.[id] && ((id === 'probe' && fixture.probe) || (id === 'api' && fixture.subscriber))) config.main = fixture.wrappers[id]
     if (component.assets) config.assets = {directory:path.join(branchDir,'assets',id), binding:'ASSETS',run_worker_first:true}
     if (component.database) {
