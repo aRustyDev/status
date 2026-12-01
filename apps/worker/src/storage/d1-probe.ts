@@ -1,20 +1,9 @@
 import { enqueueTransition } from '../channels-runtime'
 import { enqueueActionTransition } from '../actions-runtime'
 
-export type Check = {
-  id: string
-  endpoint_id: string
-  component_id: string
-  interval_minutes: number
-  expected_status: number
-  config_version: number
-  last_scheduled_at: number | null
-  advanced_config: string | null
-}
+import type { ApprovedEndpoint, Check, Result, SchedulerStorage } from './contract'
 
-export type Result = { status: 'up' | 'down'; effectiveStatus: 'up' | 'down' | 'degraded'; httpStatus: number | null; latencyMs: number; completedAt: number; credentialUnavailable?: boolean; reason?: string }
-
-export async function saveResult(db: D1Database, check: Check, fingerprint: string, scheduledAt: number, result: Result, channelsEnabled: boolean, actionsEnabled: boolean, validEndpoints: string): Promise<boolean> {
+export async function saveResult(db: D1Database, check: Check, fingerprint: string, scheduledAt: number, result: Result, channelsEnabled: boolean, actionsEnabled: boolean, validEndpoints: ApprovedEndpoint[]): Promise<boolean> {
   const results = await db.batch([
     db.prepare(`INSERT OR IGNORE INTO http_check_results
       (check_id, config_version, scheduled_at, completed_at, status, effective_status, http_status, latency_ms)
@@ -36,7 +25,7 @@ export async function saveResult(db: D1Database, check: Check, fingerprint: stri
           ELSE prerequisite.last_status END) IN ('down','degraded','affected')
     ), '[]') WHERE check_id=? AND config_version=? AND scheduled_at=? AND ?=0
       AND EXISTS (SELECT 1 FROM http_checks WHERE id=? AND (last_scheduled_at IS NULL OR last_scheduled_at<?))`)
-      .bind(validEndpoints, check.id, result.completedAt, check.id, check.config_version, scheduledAt, result.credentialUnavailable ? 1 : 0, check.id, scheduledAt),
+      .bind(JSON.stringify(validEndpoints), check.id, result.completedAt, check.id, check.config_version, scheduledAt, result.credentialUnavailable ? 1 : 0, check.id, scheduledAt),
     db.prepare(`UPDATE http_check_results SET dependency_affected=CASE WHEN json_array_length(dependency_causes)>0 THEN 1 ELSE 0 END
       WHERE check_id=? AND config_version=? AND scheduled_at=? AND EXISTS
         (SELECT 1 FROM http_checks WHERE id=? AND (last_scheduled_at IS NULL OR last_scheduled_at<?))`)
@@ -85,4 +74,24 @@ export async function saveResult(db: D1Database, check: Check, fingerprint: stri
       .bind(result.effectiveStatus,check.id,check.config_version,scheduledAt,scheduledAt,result.effectiveStatus,result.completedAt,result.completedAt)] : []),
   ])
   return Number(results[0].meta.changes) > 0
+}
+
+export function d1SchedulerStorage(db: D1Database): SchedulerStorage {
+  return {
+    async endpointIdentities() {
+      return (await db.prepare('SELECT endpoint_id, fingerprint FROM endpoint_registry').all<{ endpoint_id: string; fingerprint: string }>()).results
+    },
+    async enabledChecks() {
+      return (await db.prepare('SELECT id, component_id, endpoint_id, interval_minutes, expected_status, config_version, last_scheduled_at, advanced_config FROM http_checks WHERE enabled = 1 ORDER BY id').all<Check>()).results
+    },
+    async dependencies() {
+      return (await db.prepare('SELECT dependent_id, depends_on_id FROM monitor_dependencies').all<{ dependent_id: string; depends_on_id: string }>()).results
+    },
+    saveResult(check, fingerprint, scheduledAt, result, channelsEnabled, actionsEnabled, validEndpoints) {
+      return saveResult(db, check, fingerprint, scheduledAt, result, channelsEnabled, actionsEnabled, validEndpoints)
+    },
+    async purgeResultsBefore(timestamp) {
+      await db.prepare('DELETE FROM http_check_results WHERE scheduled_at < ?').bind(timestamp).run()
+    },
+  }
 }

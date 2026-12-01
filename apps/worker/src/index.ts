@@ -15,7 +15,7 @@ import { actionEndpoints, type ActionEnvironment } from './actions-runtime'
 import { checkFallback, FallbackConflictError, getFallback, publishFallback, saveFallback } from './static-fallback'
 import { boundedBody, receiptContext, findReceipt, receiptClaim, receiptFinish, ReceiptError, type Receipt, type ReceiptContext } from './idempotency'
 import { resolveStorage, StorageConfigurationError } from './storage/config'
-import { findOrCreateIdentity, type Role, type User } from './storage/d1-identities'
+import type { Role, User } from './storage/contract'
 
 interface Env extends EmailChannelEnv {
   DB: D1Database
@@ -185,7 +185,7 @@ async function accessIdentity(request: Request, env: Env): Promise<AccessIdentit
 async function authenticate(request: Request, env: Env): Promise<User> {
   const identity = await accessIdentity(request, env)
   if (identity.previewBrowser) return { ...identity, id: 'preview-browser', role: 'viewer', version: 1 }
-  return findOrCreateIdentity(env.DB, identity, id())
+  return resolveStorage(env).identities.findOrCreateIdentity(identity, id())
 }
 function requireRole(user: User, role: Role) {
   if (roles[user.role] < roles[role]) throw new HttpError(403, 'Insufficient role')

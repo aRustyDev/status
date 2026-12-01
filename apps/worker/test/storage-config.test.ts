@@ -11,8 +11,8 @@ test('D1 is selected by default and invalid storage settings fail closed', async
     prepare() { touched = true; throw new Error('Unexpected database access') },
     async batch() { touched = true; throw new Error('Unexpected database access') },
   }
-  assert.equal(resolveStorage({ DB: db }), db)
-  assert.equal(resolveStorage({ DB: db, STATUS_STORAGE_BACKEND: 'd1' }), db)
+  assert.equal(typeof resolveStorage({ DB: db }).scheduler.enabledChecks, 'function')
+  assert.equal(typeof resolveStorage({ DB: db, STATUS_STORAGE_BACKEND: 'd1' }).identities.findOrCreateIdentity, 'function')
   for (const invalid of ['', 'D1', 'other', null]) {
     assert.throws(() => resolveStorage({ DB: db, STATUS_STORAGE_BACKEND: invalid }), StorageConfigurationError)
   }

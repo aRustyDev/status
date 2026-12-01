@@ -1,9 +1,8 @@
-export type Role = 'viewer' | 'operator' | 'admin'
-export type User = { id: string; issuer: string; subject: string; email: string; role: Role; version: number }
+import type { Identity, User } from './contract'
 
 export async function findOrCreateIdentity(
   db: D1Database,
-  identity: { issuer: string; subject: string; email: string },
+  identity: Identity,
   newId: string,
 ): Promise<User> {
   const { issuer, subject, email } = identity

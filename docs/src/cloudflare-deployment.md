@@ -45,6 +45,8 @@ npx wrangler d1 migrations list DB --config apps/worker/wrangler.jsonc --env sta
 npx wrangler d1 migrations apply DB --config apps/worker/wrangler.jsonc --env staging --remote
 ```
 
+See [Cloudflare application storage](cloudflare-storage.md) for record ownership and consistency guarantees.
+
 ## Synchronize endpoint identities
 
 The D1 endpoint registry stores hashes of each approved URL, binding name, service ID, and optional revision. A registry change atomically invalidates affected check results. The board displays unknown for a mismatch; the guarded probe refuses mismatched targets and checks the registry again when saving results. Display names are not part of the target identity. Configure the same endpoint JSON in both Workers and make the `serviceId` match the `vpc_services` binding. Runtime bindings cannot report their service ID or detect an out-of-band edit to a VPC Service. Treat its configuration as controlled infrastructure: stop checks and update the `revision` whenever its origin, ports, TLS, or resolver changes. The sync generator verifies both Worker lists, the configured D1 IDs, and VPC binding IDs; it cannot verify the live VPC Service contents.

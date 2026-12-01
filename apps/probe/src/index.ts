@@ -4,7 +4,7 @@ import { resolveMonitorCredentialSnapshot, resolveMonitorHeaderSnapshots, type M
 import { channelEndpoints, flushChannelDeliveries } from '../../worker/src/channels-runtime'
 import { emailReady, type EmailChannelEnv } from '../../worker/src/email-channel'
 import { flushActions } from '../../worker/src/actions-runtime'
-import { saveResult, type Check, type Result } from '../../worker/src/storage/d1-probe'
+import type { Check, Result } from '../../worker/src/storage/contract'
 import { resolveStorage, StorageConfigurationError } from '../../worker/src/storage/config'
 
 type Environment = { DB: D1Database; ENDPOINTS: string; OAUTH2_PROVIDERS?: string; VAULT_ENCRYPTION_KEY?: string; MONITOR_AUTH_READY?: string; [binding: string]: unknown } & EmailChannelEnv
@@ -241,19 +241,19 @@ async function advancedProbe(check: Check, env: Environment, approved: ReadonlyM
 }
 
 export async function runChecks(scheduledTime: number, env: Environment, tracing?: Tracing): Promise<void> {
-  resolveStorage(env)
+  const storage = resolveStorage(env).scheduler
   const approved = parseEndpoints(env.ENDPOINTS, env.OAUTH2_PROVIDERS)
-  const registry = await env.DB.prepare('SELECT endpoint_id, fingerprint FROM endpoint_registry').all<{endpoint_id:string;fingerprint:string}>()
-  const current = new Map(registry.results.map(row => [row.endpoint_id, row.fingerprint]))
+  const registry = await storage.endpointIdentities()
+  const current = new Map(registry.map(row => [row.endpoint_id, row.fingerprint]))
   const scheduledAt = Math.floor(scheduledTime / 60_000) * 60_000
-  const rows = await env.DB.prepare('SELECT id, component_id, endpoint_id, interval_minutes, expected_status, config_version, last_scheduled_at, advanced_config FROM http_checks WHERE enabled = 1 ORDER BY id').all<Check>()
-  const due = rows.results.filter(check =>
+  const rows = await storage.enabledChecks()
+  const due = rows.filter(check =>
     (check.last_scheduled_at === null || scheduledAt - check.last_scheduled_at >= check.interval_minutes * 60_000))
-  const validEndpoints = JSON.stringify(await Promise.all([...approved.values()].map(async endpoint => ({ id: endpoint.id, fingerprint: await endpointFingerprint(endpoint) }))))
-  const edges = await env.DB.prepare('SELECT dependent_id, depends_on_id FROM monitor_dependencies').all<{dependent_id:string;depends_on_id:string}>()
+  const validEndpoints = await Promise.all([...approved.values()].map(async endpoint => ({ id: endpoint.id, fingerprint: await endpointFingerprint(endpoint) })))
+  const edges = await storage.dependencies()
   const remaining = new Map(due.map(check => [check.component_id, check]))
   while (remaining.size) {
-    const ready = [...remaining.values()].filter(check => !edges.results.some(edge => edge.dependent_id === check.component_id && remaining.has(edge.depends_on_id)))
+    const ready = [...remaining.values()].filter(check => !edges.some(edge => edge.dependent_id === check.component_id && remaining.has(edge.depends_on_id)))
     if (!ready.length) throw new Error('Monitor dependency cycle detected')
     for (const check of ready) remaining.delete(check.component_id)
     for (let i = 0; i < ready.length; i += 4) {
@@ -275,7 +275,7 @@ export async function runChecks(scheduledTime: number, env: Environment, tracing
         console.error(JSON.stringify({ event: 'probe_config_invalid', endpointId: check.endpoint_id }))
         return
       }
-      const saved = await saveResult(env.DB, check, fingerprint, scheduledAt, result, !result.credentialUnavailable && channelsReady(env), env.ACTIONS_READY === 'true' && typeof env.ACTION_ENDPOINTS === 'string' && !!env.ACTION_ENDPOINTS, validEndpoints)
+      const saved = await storage.saveResult(check, fingerprint, scheduledAt, result, !result.credentialUnavailable && channelsReady(env), env.ACTIONS_READY === 'true' && typeof env.ACTION_ENDPOINTS === 'string' && !!env.ACTION_ENDPOINTS, validEndpoints)
       if (saved && result.credentialUnavailable) console.warn(JSON.stringify({ event: 'probe_credential_unavailable', checkId: check.id }))
       console.log(JSON.stringify({ event: saved ? 'probe_completed' : 'probe_discarded', endpointId: endpoint.id, status: result.status }))
       return result
@@ -284,7 +284,7 @@ export async function runChecks(scheduledTime: number, env: Environment, tracing
   }
   if (channelsReady(env)) await flushChannelDeliveries(env as Parameters<typeof flushChannelDeliveries>[0])
   if (env.ACTIONS_READY === 'true' && typeof env.ACTION_ENDPOINTS === 'string' && env.ACTION_ENDPOINTS) await flushActions(env as Parameters<typeof flushActions>[0])
-  await env.DB.prepare('DELETE FROM http_check_results WHERE scheduled_at < ?').bind(scheduledAt - 14 * 86_400_000).run()
+  await storage.purgeResultsBefore(scheduledAt - 14 * 86_400_000)
   console.log(JSON.stringify({ event: 'probe_tick', scheduledAt, due: due.length }))
 }
 
