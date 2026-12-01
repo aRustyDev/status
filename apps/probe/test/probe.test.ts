@@ -76,6 +76,60 @@ test('draft tests use the approved endpoint and do not record a check result', a
   sqlite.close()
 })
 
+test('test diagnostics report actual and expected HTTP statuses', async () => {
+  for (const scenario of [
+    { status: 503, ranges: undefined, label: 'Response: HTTP 503', detail: 'Expected HTTP 200' },
+    { status: 404, ranges: [{ min: 200, max: 299 }, { min: 400, max: 401 }], label: 'Response: HTTP 404', detail: 'Expected HTTP range 200–299, 400–401' },
+    { status: 201, ranges: [{ min: 200, max: 299 }], label: 'Response: HTTP 201', detail: 'Expected HTTP range 200–299' },
+    { status: null, ranges: undefined, label: 'No HTTP status received', detail: 'Expected HTTP 200' },
+  ]) {
+    const { sqlite, env } = fixture()
+    globalThis.fetch = async () => { if (scenario.status === null) throw new Error('private'); return new Response(null, { status: scenario.status }) }
+    const request = new Request('https://probe.internal/test', { method: 'POST', body: JSON.stringify({ endpointId: 'endpoint-0', expectedStatus: 200, advancedConfig: { ...(scenario.ranges ? { acceptedStatusRanges: scenario.ranges } : {}), timeoutMs: 5000, attempts: 1 } }) })
+    const result = await (await worker.fetch(request, env as never)).json() as { steps: { label: string; detail?: string }[] }
+    assert.equal(result.steps[1]?.label, scenario.label)
+    assert.equal(result.steps[1]?.detail, scenario.detail)
+    assert.ok(!JSON.stringify(result).includes('private'))
+    sqlite.close()
+  }
+})
+
+test('draft and saved tests retain an HTTP response when the final retry gets none', async () => {
+  const { sqlite, env } = fixture()
+  const advancedConfig = { timeoutMs: 1000, attempts: 2 }
+  sqlite.prepare('UPDATE http_checks SET advanced_config=? WHERE id=?').run(JSON.stringify(advancedConfig), 'check-0')
+  const checkVersion = Number(sqlite.prepare('SELECT config_version FROM http_checks WHERE id=?').get('check-0')?.config_version)
+  for (const payload of [{ endpointId: 'endpoint-0', expectedStatus: 200, advancedConfig }, { checkId: 'check-0', checkVersion }]) {
+    let attempts = 0
+    globalThis.fetch = async () => {
+      if (++attempts === 1) return new Response(null, { status: 503 })
+      throw new Error('private transport error')
+    }
+    const request = new Request('https://probe.internal/test', { method: 'POST', body: JSON.stringify(payload) })
+    const result = await (await worker.fetch(request, env as never)).json() as { overall: string; steps: { label: string; status: string; detail?: string }[] }
+    assert.equal(attempts, 2)
+    assert.equal(result.overall, 'error')
+    assert.equal(result.steps[0]?.detail, 'request_failed')
+    assert.deepEqual(result.steps.slice(1), [
+      { label: 'No HTTP status received on final attempt', status: 'error' },
+      { label: 'Response on attempt 1: HTTP 503', status: 'error', detail: 'Expected HTTP 200' },
+    ])
+  }
+  sqlite.close()
+})
+
+test('saved tests report a blocked redirect with the configured expectation', async () => {
+  const { sqlite, env } = fixture()
+  sqlite.prepare('UPDATE http_checks SET expected_status=302 WHERE id=?').run('check-0')
+  const checkVersion = Number(sqlite.prepare('SELECT config_version FROM http_checks WHERE id=?').get('check-0')?.config_version)
+  globalThis.fetch = async () => new Response(null, { status: 302, headers: { location: 'https://private.example/' } })
+  const request = new Request('https://probe.internal/test', { method: 'POST', body: JSON.stringify({ checkId: 'check-0', checkVersion }) })
+  const result = await (await worker.fetch(request, env as never)).json() as { steps: { label: string; status: string; detail?: string }[] }
+  assert.equal(result.steps[0]?.detail, 'redirect_blocked')
+  assert.deepEqual(result.steps[1], { label: 'Response: HTTP 302', status: 'error', detail: 'Expected HTTP 302' })
+  sqlite.close()
+})
+
 test('draft and scheduled checks agree on status ranges and assertion outcomes', async () => {
   for (const scenario of [
     { status: 201, body: 'ready', header: 'ok', expected: 'up', label: 'HTTP check passed' },

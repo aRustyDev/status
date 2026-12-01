@@ -36,7 +36,7 @@ beforeEach(() => {
 
 function renderModal(value: Monitor | null, allTags: { label: string; color: string }[] = [], monitorAuth = false, notifications = false, monitorRequest = false) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  render(<QueryClientProvider client={client}><CapabilitiesContext.Provider value={{ supportedRoutes: [], monitorModal: true, monitorAuth, notifications, monitorRequest }}><MonitorFormModal monitor={value} allTags={allTags} onClose={() => {}} onSaved={() => {}} /></CapabilitiesContext.Provider></QueryClientProvider>)
+  return render(<QueryClientProvider client={client}><CapabilitiesContext.Provider value={{ supportedRoutes: [], monitorModal: true, monitorAuth, notifications, monitorRequest }}><MonitorFormModal monitor={value} allTags={allTags} onClose={() => {}} onSaved={() => {}} /></CapabilitiesContext.Provider></QueryClientProvider>)
 }
 
 it('sends the same approved POST request to Test and Save', async () => {
@@ -231,6 +231,73 @@ it('rejects invalid ranges before Test or Save without losing the draft', async 
   expect(screen.getByText(/Each status range must have/)).toBeInTheDocument()
   expect(screen.getByLabelText('Status range 1 from')).toHaveValue(400)
   expect(api.patch).not.toHaveBeenCalled()
+})
+
+it.each(['', '99', '600', '200.5'])('rejects expected status %s before Test and Save', async value => {
+  const user = userEvent.setup()
+  renderModal(monitor)
+  const input = await screen.findByLabelText('Expected status')
+  await user.clear(input)
+  if (value) await user.type(input, value)
+  await user.click(screen.getByRole('button', { name: 'Test' }))
+  expect(input).toHaveAttribute('aria-invalid', 'true')
+  expect(input).toHaveFocus()
+  expect(api.post).not.toHaveBeenCalled()
+  await user.click(screen.getByRole('button', { name: 'Save Changes' }))
+  expect(api.patch).not.toHaveBeenCalled()
+})
+
+it.each([100, 599])('tests and saves expected status %i', async value => {
+  const user = userEvent.setup()
+  vi.mocked(api.post).mockResolvedValue({ overall: 'ok', steps: [], totalMs: 1 })
+  renderModal(monitor)
+  const input = await screen.findByLabelText('Expected status')
+  await user.clear(input)
+  await user.type(input, String(value))
+  await user.click(screen.getByRole('button', { name: 'Test' }))
+  await waitFor(() => expect(api.post).toHaveBeenCalledWith('/admin/monitors/test', expect.objectContaining({ expectedStatus: value }), expect.anything()))
+  await user.click(screen.getByRole('button', { name: 'Save Changes' }))
+  await waitFor(() => expect(api.patch).toHaveBeenCalledWith('/admin/monitors/7', expect.objectContaining({ check: expect.objectContaining({ expectedStatus: value }) })))
+})
+
+it('shows the default and reloads an edited exact status', async () => {
+  const user = userEvent.setup()
+  const first = renderModal(monitor)
+  const input = await screen.findByLabelText('Expected status')
+  expect(input).toHaveValue('200')
+  expect(input).toHaveAccessibleDescription('Default: 200. Enter a whole number from 100 to 599.')
+  await user.clear(input)
+  await user.type(input, '418')
+  await user.click(screen.getByRole('button', { name: 'Save Changes' }))
+  await waitFor(() => expect(api.patch).toHaveBeenCalledWith('/admin/monitors/7', expect.objectContaining({ check: expect.objectContaining({ expectedStatus: 418 }) })))
+  first.unmount()
+  vi.mocked(api.get).mockImplementation(async path => {
+    if (path === '/admin/checks') return [{ ...check, expectedStatus: 418 }]
+    if (path === '/admin/endpoints') return [{ id: 'api', name: 'Approved API' }]
+    if (path === '/admin/monitors/7/history') return { results: [], retentionDays: 14 }
+    throw new Error(`Unexpected request ${path}`)
+  })
+  renderModal(monitor)
+  expect(await screen.findByLabelText('Expected status')).toHaveValue('418')
+})
+
+it('restores the saved exact status after removing the last range', async () => {
+  const user = userEvent.setup()
+  vi.mocked(api.post).mockResolvedValue({ overall: 'ok', steps: [], totalMs: 1 })
+  vi.mocked(api.get).mockImplementation(async path => {
+    if (path === '/admin/checks') return [{ ...check, expectedStatus: 418, advancedConfig: { acceptedStatusRanges: [{ min: 200, max: 299 }] } }]
+    if (path === '/admin/endpoints') return [{ id: 'api', name: 'Approved API' }]
+    if (path === '/admin/monitors/7/history') return { results: [], retentionDays: 14 }
+    throw new Error(`Unexpected request ${path}`)
+  })
+  renderModal(monitor)
+  expect(await screen.findByLabelText('Expected status')).toHaveValue('418')
+  await user.click(screen.getByRole('button', { name: 'Checks' }))
+  await user.click(screen.getByRole('button', { name: 'Remove status range 1' }))
+  await user.click(screen.getByRole('button', { name: 'Test' }))
+  await waitFor(() => expect(api.post).toHaveBeenCalledWith('/admin/monitors/test', expect.objectContaining({ expectedStatus: 418, advancedConfig: expect.not.objectContaining({ acceptedStatusRanges: expect.anything() }) }), expect.anything()))
+  await user.click(screen.getByRole('button', { name: 'Save Changes' }))
+  await waitFor(() => expect(api.patch).toHaveBeenCalledWith('/admin/monitors/7', expect.objectContaining({ check: expect.objectContaining({ expectedStatus: 418 }) })))
 })
 
 it('preserves configured checks when a new monitor has no approved destination', async () => {

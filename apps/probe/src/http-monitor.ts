@@ -69,13 +69,17 @@ export type HttpMonitorConfig = {
   timeoutMs?: number
   attempts?: number
 }
-export type HttpMonitorResult = {
+type HttpMonitorAttempt = {
   status: 'up' | 'down' | 'degraded'
   responseMs: number | null
   httpStatus: number | null
   /** A stable, non-sensitive reason code, never an exception or remote text. */
   reasons: string[]
+}
+export type HttpMonitorResult = HttpMonitorAttempt & {
   attempts: number
+  /** The most recent response before a final attempt that received no status. */
+  previousResponse?: { attempt: number; httpStatus: number; reasons: string[] }
 }
 export type HttpMonitorEnvironment = {
   /** Must come from parseEndpoints(env.ENDPOINTS), not from the request body. */
@@ -267,7 +271,7 @@ async function readLimited(response: Response, signal: AbortSignal): Promise<{ t
   } finally { signal.removeEventListener('abort', abortRead); reader.releaseLock() }
 }
 
-async function oneAttempt(config: HttpMonitorConfig, endpoint: Endpoint, env: HttpMonitorEnvironment): Promise<Omit<HttpMonitorResult, 'attempts'>> {
+async function oneAttempt(config: HttpMonitorConfig, endpoint: Endpoint, env: HttpMonitorEnvironment): Promise<HttpMonitorAttempt> {
   const controller = new AbortController()
   const start = Date.now()
   let response: Response | undefined
@@ -309,7 +313,7 @@ async function oneAttempt(config: HttpMonitorConfig, endpoint: Endpoint, env: Ht
     })()
     return await Promise.race([work, deadline])
   } catch {
-    return { status: 'down', responseMs: Math.max(0, Date.now() - start), httpStatus: null, reasons: [controller.signal.aborted ? CODES.timeout : CODES.network] }
+    return { status: 'down', responseMs: Math.max(0, Date.now() - start), httpStatus: response?.status ?? null, reasons: [controller.signal.aborted ? CODES.timeout : CODES.network] }
   } finally {
     clearTimeout(timer)
     if (response?.body && !response.body.locked) void response.body.cancel().catch(() => undefined)
@@ -325,10 +329,14 @@ export async function evaluateHttpMonitor(config: HttpMonitorConfig, env: HttpMo
   const endpoint = { ...configuredEndpoint }
   if (!requestAllowedForEndpoint(config, endpoint)) return fail(CODES.invalid)
   if (await endpointFingerprint(endpoint) !== config.registryFingerprint) return fail(CODES.stale)
-  let result: Omit<HttpMonitorResult, 'attempts'> = fail(CODES.network)
-  for (let attempts = 1; attempts <= (config.attempts ?? 1); attempts++) {
+  const maxAttempts = config.attempts ?? 1
+  let attempts = 1
+  let result = await oneAttempt(config, endpoint, env)
+  let previousResponse: HttpMonitorResult['previousResponse']
+  while (result.status === 'down' && attempts < maxAttempts) {
+    if (result.httpStatus !== null) previousResponse = { attempt: attempts, httpStatus: result.httpStatus, reasons: result.reasons }
     result = await oneAttempt(config, endpoint, env)
-    if (result.status !== 'down' || attempts === (config.attempts ?? 1)) return { ...result, attempts }
+    attempts++
   }
-  return { ...result, attempts: config.attempts ?? 1 }
+  return { ...result, attempts, ...(result.httpStatus === null && previousResponse ? { previousResponse } : {}) }
 }
