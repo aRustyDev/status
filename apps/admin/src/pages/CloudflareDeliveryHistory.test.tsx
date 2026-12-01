@@ -45,8 +45,28 @@ describe('Cloudflare delivery history', () => {
     })
     const user = setup()
     await user.click(screen.getByRole('tab', { name: 'Actions' }))
+    expect(screen.getByText(/An uncertain outcome may mean the destination acted/)).toBeInTheDocument()
     await user.click(await screen.findByRole('button', { name: 'Show details for API via Recover' }))
     expect(await screen.findByText(/external system may have acted/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Retry now' })).not.toBeInTheDocument()
+  })
+  it('filters action runs and resets pagination when a filter changes', async () => {
+    vi.mocked(api.get).mockImplementation(async path => {
+      if (path.includes('/actions?')) {
+        const params = new URL(path, 'https://example.test').searchParams
+        const page = Number(params.get('page'))
+        return { items: [{ id: `run-${page}`, createdAt: 1700000000000, updatedAt: 1700000001000, monitorName: `Page ${page} monitor`, monitorStatus: 'down', state: 'uncertain', actionName: 'Recover' }], total: 21, page, pages: 2, filters: [{ id: 'action-a', name: 'Recover' }] }
+      }
+      return { items: [], total: 0, page: 1, pages: 1, filters: [] }
+    })
+    const user = setup()
+    await user.click(screen.getByRole('tab', { name: 'Actions' }))
+    await user.click(await screen.findByRole('button', { name: 'Next page' }))
+    expect(await screen.findByText('Page 2 monitor')).toBeInTheDocument()
+    await user.selectOptions(screen.getByLabelText('Status'), 'uncertain')
+    await waitFor(() => expect(api.get).toHaveBeenCalledWith(expect.stringMatching(/\/actions\?page=1&limit=20&status=uncertain/)))
+    await user.selectOptions(screen.getByLabelText('Action'), 'action-a')
+    await waitFor(() => expect(api.get).toHaveBeenCalledWith(expect.stringContaining('actionId=action-a')))
     expect(screen.queryByRole('button', { name: 'Retry now' })).not.toBeInTheDocument()
   })
   it('returns to an available page when old deliveries expire', async () => {
