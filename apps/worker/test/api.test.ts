@@ -170,7 +170,7 @@ test('Access identity, roles and same-origin mutations are enforced', async () =
 test('preview identity verification authenticates without reading or writing users', async () => {
   const verify = (token?: string, method = 'GET') => worker.fetch(new Request('https://status.example/api/v1/auth/preview-verify', {
     method, headers: token ? { 'Cf-Access-Jwt-Assertion': token } : {},
-  }), { ...env, DB: { prepare: () => { throw new Error('Preview verification must not use D1') } } } as never)
+  }), { ...env, DB: { prepare: () => { throw new Error('Preview verification must not use D1') }, batch: () => { throw new Error('Preview verification must not use D1') } } } as never)
   const newIdentity = await sign('preview-only-id', 'preview-only@example.com')
   const changedEmail = await sign('admin-id', 'changed@example.com')
   assert.equal((await verify(newIdentity)).status, 200)
@@ -199,7 +199,7 @@ test('the preview browser is a read-only viewer on its configured origin through
   const target = { API: api, STATUS_API: api, MONITORING_API: api, STATUS_UI: env.ASSETS, PREVIEW_SELECTOR: selector, PREVIEW_RELEASE: release }
   let dispatches = 0
   const baseline = {
-    API: { fetch: (req: Request) => worker.fetch(req, { ...settings, DB: { prepare() { throw new Error('Baseline D1 was accessed') } } } as never) },
+    API: { fetch: (req: Request) => worker.fetch(req, { ...settings, DB: { prepare() { throw new Error('Baseline D1 was accessed') }, batch() { throw new Error('Baseline D1 was accessed') } } } as never) },
     PREVIEW_DISPATCHER: { fetch: async (req: Request) => {
       dispatches++
       const headers = new Headers(req.headers)
@@ -242,7 +242,7 @@ test('the preview browser is a read-only viewer on its configured origin through
 })
 
 test('gateway checks authenticated preview navigation and API requests without touching baseline D1', async () => {
-  const isolatedEnv = { ...env, DB: { prepare: () => { throw new Error('Baseline D1 was accessed') } } }
+  const isolatedEnv = { ...env, DB: { prepare: () => { throw new Error('Baseline D1 was accessed') }, batch: () => { throw new Error('Baseline D1 was accessed') } } }
   let dispatches = 0
   const gatewayEnv = {
     API: { fetch: (req: Request) => worker.fetch(req, isolatedEnv as never) },
