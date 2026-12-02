@@ -25,7 +25,7 @@ test('D1 storage preserves identities and fences scheduled observations', async 
     assert.equal(updated.email, 'updated@example.com')
 
     await db.prepare("UPDATE users SET role='operator' WHERE id=?").bind(user.id).run()
-    const receipt = { actor: { id: user.id, role: 'operator', version: user.version }, key: 'test-key', hash: 'request-hash', expiresAt: Date.now() + 60_000 }
+    const receipt = { actor: { id: user.id, role: 'operator', version: user.version }, key: 'test-key', storageKey: 'test-key', hash: 'request-hash', expiresAt: Date.now() + 60_000 }
     const component = { name: 'Idempotent fixture', status: 'operational', position: 0, actorEmail: updated.email, now: 1, receipt }
     const [first, duplicate] = await Promise.all([
       storage.components.create({ ...component, id: 'created-one' }),
@@ -64,16 +64,16 @@ test('D1 storage preserves identities and fences scheduled observations', async 
     await assert.rejects(storage.monitors.update({ ...monitor, version: 1 }), /changed/)
     assert.equal(await storage.monitors.updateAdvanced({ id: monitor.id, version: 2, advancedConfig: '{"timeoutMs":1000}', unchanged: false, actorEmail: updated.email, receipt: null }), null)
     assert.equal((await storage.monitors.configuration(monitor.id))?.version, 3)
-    const editorReceipt = { ...receipt, key: 'editor-key', hash: 'editor-hash' }
+    const editorReceipt = { ...receipt, key: 'editor-key', storageKey: 'editor-key', hash: 'editor-hash' }
     const editor = { componentId: 'editor-component', creating: true, componentVersion: 0, name: 'Editor fixture', manualStatus: 'operational', position: 0, tags: '[]', actor: { ...updated, role: 'operator' as const }, receipt: editorReceipt, current: null, check: null }
     const createdEditor = await storage.monitors.saveEditor(editor)
     assert.equal(createdEditor.result_id, editor.componentId)
     assert.equal(createdEditor.result_alias, await storage.records.alias('component', editor.componentId))
     assert.equal((await storage.monitors.saveEditor({ ...editor, componentId: 'duplicate-editor' })).result_id, editor.componentId)
-    const editReceipt = { ...editorReceipt, key: 'edit-key', hash: 'edit-hash' }
+    const editReceipt = { ...editorReceipt, key: 'edit-key', storageKey: 'edit-key', hash: 'edit-hash' }
     const changedEditor = await storage.monitors.saveEditor({ ...editor, creating: false, componentVersion: 1, name: 'Edited fixture', receipt: editReceipt })
     assert.equal(changedEditor.result_version, 2)
-    const staleEditor = { ...editor, creating: false, componentVersion: 1, receipt: { ...editReceipt, key: 'stale-key' } }
+    const staleEditor = { ...editor, creating: false, componentVersion: 1, receipt: { ...editReceipt, key: 'stale-key', storageKey: 'stale-key' } }
     await assert.rejects(storage.monitors.saveEditor(staleEditor), /changed/)
 
     await db.prepare('INSERT INTO components(id,name,updated_at) VALUES (?,?,?)').bind('component', 'Service', 0).run()
@@ -90,7 +90,7 @@ test('D1 storage preserves identities and fences scheduled observations', async 
     assert.equal((await storage.records.maintenance(false, 15))[0]?.state, 'active')
     assert.equal((await storage.records.auditPage({ from: 0, to: 100, page: 1, limit: 10, userEmail: 'operator@example.com' })).entries[0]?.id, 'audit')
     assert.equal((await storage.records.auditPage({ from: 0, to: 100, page: 1, limit: 10, userEmail: '%' })).total, 0)
-    const incidentReceipt = { ...receipt, key: 'incident-key', hash: 'incident-hash' }
+    const incidentReceipt = { ...receipt, key: 'incident-key', storageKey: 'incident-key', hash: 'incident-hash' }
     const incident = { id: 'new-incident', title: 'New incident', impact: 'major', status: 'investigating', draft: true, body: 'Opening', componentIds: ['component'], now: 101, actorEmail: updated.email, receipt: incidentReceipt, includeAlias: true }
     assert.equal(await storage.records.createIncident(incident), null)
     const incidentReplay = await storage.records.createIncident({ ...incident, id: 'another-incident' })

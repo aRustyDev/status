@@ -1,5 +1,6 @@
 import type { MaintenanceCreate, MaintenanceUpdate } from './contract'
 import { commitD1Mutation } from './d1-mutation'
+import { publicationAudit, publicationNotification } from './d1-preview-effects'
 
 function links(db: D1Database, maintenanceId: string, componentIds: string[], token?: string): D1PreparedStatement[] {
   return componentIds.map(componentId => token
@@ -15,9 +16,10 @@ export async function createMaintenance(db: D1Database, input: MaintenanceCreate
     db.prepare('INSERT INTO maintenance (id,name,description,starts_at,ends_at,created_at,updated_at) VALUES (?,?,?,?,?,?,?)')
       .bind(input.id, input.name, input.description, input.startsAt, input.endsAt, input.now, input.now),
     ...links(db, input.id, input.componentIds),
-    db.prepare('INSERT INTO audit_events (id,actor_email,action,entity_type,entity_id,created_at,details) VALUES (?,?,?,?,?,?,?)')
-      .bind(crypto.randomUUID(), input.actorEmail, 'create', 'maintenance', input.id, Date.now(), JSON.stringify({ startsAt: input.startsAt, endsAt: input.endsAt })),
+    publicationAudit(db, input.previewScope, input.actorEmail, 'create', 'maintenance', input.id, { startsAt: input.startsAt, endsAt: input.endsAt }),
   ]
+  if (input.subscriberNotification) statements.push(publicationNotification(db, input.previewScope, input.id, input.subscriberNotification.eventType,
+    input.subscriberNotification.componentIds ?? input.componentIds, input.now))
   return commitD1Mutation(db, { statements, receipt: input.receipt, resultId: input.id, resultVersion: 1, status: 201, guardSql: 'SELECT 1 FROM maintenance WHERE id=?', guardValues: [input.id] })
 }
 
@@ -32,8 +34,7 @@ export async function updateMaintenance(db: D1Database, input: MaintenanceUpdate
       .bind(input.id, JSON.stringify(input.componentIds), input.id, token))
     statements.push(...links(db, input.id, input.componentIds, token))
   }
-  statements.push(db.prepare(`INSERT INTO audit_events (id,actor_email,action,entity_type,entity_id,created_at,details)
-    SELECT ?,?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM maintenance WHERE id=? AND mutation_key=?)`)
-    .bind(crypto.randomUUID(), input.actorEmail, input.event, 'maintenance', input.id, Date.now(), JSON.stringify({ startsAt: input.startsAt, endsAt: input.endsAt }), input.id, token))
+  statements.push(publicationAudit(db, input.previewScope, input.actorEmail, input.event, 'maintenance', input.id,
+    { startsAt: input.startsAt, endsAt: input.endsAt }, { table: 'maintenance', id: input.id, token }))
   return commitD1Mutation(db, { statements, receipt: input.receipt, resultId: input.id, resultVersion: input.version + 1, status: 200, guardSql: 'SELECT 1 FROM maintenance WHERE id=? AND mutation_key=?', guardValues: [input.id, token], requireFirstChange: true })
 }

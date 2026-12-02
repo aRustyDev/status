@@ -39,7 +39,7 @@ export interface IdentityStorage {
   updateRole(input: { id: string; role: string; version: number; actor: User; receipt: ReceiptClaim | null }): Promise<Receipt | null>
 }
 
-export type AuditEntry = { id: string; userEmail: string; action: string; entityType: string; entityId: string; timestamp: number; details: string }
+export type AuditEntry = { id: string; userEmail: string; action: string; entityType: string; entityId: string; timestamp: number; details: string; previewScope?: string | null }
 export type AuditQuery = { from: number; to: number; page: number; limit: number; userEmail?: string; entityType?: string; action?: string }
 export type AuditPage = { entries: AuditEntry[]; total: number }
 export type IncidentRecord = Record<string, unknown> & {
@@ -66,20 +66,21 @@ export type CheckHistory = { completed_at: number; status: string; http_status: 
 export type ComponentCheck = { endpoint_id: string; enabled: number; fingerprint: string | null }
 export type EntityAlias = { alias: number; entity_type: string; entity_id: string }
 export type IncidentState = { title: string; impact: string; status: string; draft: number; resolvedAt: number | null }
-export type IncidentCreate = { id: string; title: string; impact: string; status: string; draft: boolean; body: string; componentIds: string[]; now: number; actorEmail: string; receipt: ReceiptClaim | null; includeAlias: boolean }
+export type SubscriberNotification = { eventType: string; componentIds?: string[] }
+export type IncidentCreate = { id: string; title: string; impact: string; status: string; draft: boolean; body: string; componentIds: string[]; now: number; actorEmail: string; receipt: ReceiptClaim | null; includeAlias: boolean; previewScope?: string | null; subscriberNotification?: SubscriberNotification }
 export type IncidentUpdate = IncidentState & {
   id: string; version: number; now: number; actorEmail: string; receipt: ReceiptClaim | null
-  event: 'update' | 'publish' | 'timeline_update'; componentIds?: string[]; openingBody?: string; updateBody?: string
+  event: 'update' | 'publish' | 'timeline_update'; componentIds?: string[]; openingBody?: string; updateBody?: string; previewScope?: string | null; subscriberNotification?: SubscriberNotification
 }
 export type MaintenanceState = { name: string; description: string; startsAt: number; endsAt: number; cancelled: number }
-export type MaintenanceCreate = Omit<MaintenanceState, 'cancelled'> & { id: string; componentIds: string[]; now: number; actorEmail: string; receipt: ReceiptClaim | null }
-export type MaintenanceUpdate = MaintenanceState & { id: string; version: number; componentIds?: string[]; event: 'update' | 'cancel' | 'end'; now: number; actorEmail: string; receipt: ReceiptClaim | null }
+export type MaintenanceCreate = Omit<MaintenanceState, 'cancelled'> & { id: string; componentIds: string[]; now: number; actorEmail: string; receipt: ReceiptClaim | null; previewScope?: string | null; subscriberNotification?: SubscriberNotification }
+export type MaintenanceUpdate = MaintenanceState & { id: string; version: number; componentIds?: string[]; event: 'update' | 'cancel' | 'end'; now: number; actorEmail: string; receipt: ReceiptClaim | null; previewScope?: string | null }
 
 export interface RecordStorage {
   incidents(includeDrafts: boolean): Promise<IncidentRecord[]>
   maintenance(includeCancelled: boolean, now: number): Promise<MaintenanceRecord[]>
-  auditPage(query: AuditQuery): Promise<AuditPage>
-  recentAudit(): Promise<AuditEntry[]>
+  auditPage(query: AuditQuery, previewScope?: string | null): Promise<AuditPage>
+  recentAudit(previewScope?: string | null): Promise<AuditEntry[]>
   components(): Promise<ComponentStatusRow[]>
   componentCheck(componentId: string): Promise<ComponentCheck | null>
   checkHistory(componentId: string, fingerprint: string, since: number): Promise<CheckHistory[]>

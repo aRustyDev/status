@@ -37,7 +37,14 @@ async function listMaintenance(db: D1Database, admin: boolean, now: number): Pro
   ])
   return rows.results.map(row => ({ id:row.id,name:row.name,description:row.description,startsAt:row.starts_at,endsAt:row.ends_at,componentIds:related.results.filter(r=>r.maintenance_id===row.id).map(r=>r.component_id),componentNames:Object.fromEntries(related.results.filter(r=>r.maintenance_id===row.id).map(r=>[r.component_id,r.component_name])),state:row.cancelled ? 'cancelled' : Number(row.starts_at)>now ? 'upcoming' : Number(row.ends_at)>now ? 'active' : 'past',version:row.version }))
 }
-async function auditPage(db: D1Database, query: AuditQuery) {
+function auditSource(scope: string | null | undefined): { sql: string; values: string[] } {
+  if (scope == null) return {sql:'(SELECT id,actor_email,action,entity_type,entity_id,created_at,details,rowid AS sort_rowid,0 AS source_order,NULL AS previewScope FROM audit_events)',values:[]}
+  if (!/^[0-9a-f]{64}$/.test(scope)) throw new Error('Invalid preview subscriber scope')
+  return {sql:`(SELECT id,actor_email,action,entity_type,entity_id,created_at,details,rowid AS sort_rowid,0 AS source_order,NULL AS previewScope FROM audit_events a
+    WHERE NOT EXISTS (SELECT 1 FROM preview_audit_events own WHERE own.preview_scope=? AND own.id=a.id)
+    UNION ALL SELECT id,actor_email,action,entity_type,entity_id,created_at,details,rowid AS sort_rowid,1 AS source_order,preview_scope AS previewScope FROM preview_audit_events WHERE preview_scope=?)`,values:[scope,scope]}
+}
+async function auditPage(db: D1Database, query: AuditQuery, previewScope?: string | null) {
   const clauses = ['created_at>=?', 'created_at<=?']
   const values: unknown[] = [query.from, query.to]
   if (query.userEmail) {
@@ -46,8 +53,9 @@ async function auditPage(db: D1Database, query: AuditQuery) {
   if (query.entityType) { clauses.push('entity_type=?'); values.push(query.entityType) }
   if (query.action) { clauses.push('action=?'); values.push(query.action) }
   const where = clauses.join(' AND ')
-  const count = await stmt(db, `SELECT COUNT(*) AS count FROM audit_events WHERE ${where}`, ...values).first<{ count: number }>()
-  const rows = await stmt(db, `SELECT id, actor_email AS userEmail, action, entity_type AS entityType, entity_id AS entityId, created_at AS timestamp, details FROM audit_events WHERE ${where} ORDER BY created_at DESC, rowid DESC LIMIT ? OFFSET ?`, ...values, query.limit, (query.page - 1) * query.limit).all<AuditEntry>()
+  const source = auditSource(previewScope)
+  const count = await stmt(db, `SELECT COUNT(*) AS count FROM ${source.sql} WHERE ${where}`, ...source.values, ...values).first<{ count: number }>()
+  const rows = await stmt(db, `SELECT id, actor_email AS userEmail, action, entity_type AS entityType, entity_id AS entityId, created_at AS timestamp, details, previewScope FROM ${source.sql} WHERE ${where} ORDER BY created_at DESC, source_order ASC, sort_rowid DESC LIMIT ? OFFSET ?`, ...source.values, ...values, query.limit, (query.page - 1) * query.limit).all<AuditEntry>()
   return { entries: rows.results, total: count?.count ?? 0 }
 }
 
@@ -55,9 +63,10 @@ export function d1RecordStorage(db: D1Database): RecordStorage {
   return {
     incidents: includeDrafts => listIncidents(db, includeDrafts),
     maintenance: (includeCancelled, now) => listMaintenance(db, includeCancelled, now),
-    auditPage: query => auditPage(db, query),
-    async recentAudit() {
-      return (await db.prepare('SELECT id, actor_email AS userEmail, action, entity_type AS entityType, entity_id AS entityId, created_at AS timestamp, details FROM audit_events ORDER BY created_at DESC LIMIT 200').all<AuditEntry>()).results
+    auditPage: (query, previewScope) => auditPage(db, query, previewScope),
+    async recentAudit(previewScope) {
+      const source = auditSource(previewScope)
+      return (await stmt(db, `SELECT id, actor_email AS userEmail, action, entity_type AS entityType, entity_id AS entityId, created_at AS timestamp, details, previewScope FROM ${source.sql} ORDER BY created_at DESC, source_order ASC, sort_rowid DESC LIMIT 200`, ...source.values).all<AuditEntry>()).results
     },
     getIncident(id) {
       return db.prepare('SELECT title,impact,status,draft,resolved_at AS resolvedAt FROM incidents WHERE id=?').bind(id)

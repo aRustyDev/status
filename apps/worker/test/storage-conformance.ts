@@ -18,7 +18,7 @@ export function storageConformance(name: string, create: () => Promise<StorageCo
     try {
       const { storage } = fixture
       const actor = await fixture.operator()
-      const receipt = { actor, key: 'contract-retry', hash: 'same-intent', expiresAt: Date.now() + 60_000 }
+      const receipt = { actor, key: 'contract-retry', storageKey: 'contract-retry', hash: 'same-intent', expiresAt: Date.now() + 60_000 }
       const input = { name: 'Contract component', status: 'operational', position: 0, actorEmail: actor.email, now: 1, receipt }
       const [first, replay] = await Promise.all([
         storage.components.create({ ...input, id: 'contract-one' }),
@@ -36,7 +36,7 @@ export function storageConformance(name: string, create: () => Promise<StorageCo
       assert.equal(updates.filter(result => result.status === 'fulfilled').length, 1)
       assert.equal(updates.filter(result => result.status === 'rejected').length, 1)
       await fixture.rejectAuditFor('rollback@example.com')
-      const failedReceipt = { ...receipt, key: 'rolled-back' }
+      const failedReceipt = { ...receipt, key: 'rolled-back', storageKey: 'rolled-back' }
       await assert.rejects(storage.components.create({ ...input, id: 'rolled-back', actorEmail: 'rollback@example.com', receipt: failedReceipt }))
       assert.equal(await storage.components.get('rolled-back'), null)
       assert.equal(await storage.receipts.find(failedReceipt), null)
