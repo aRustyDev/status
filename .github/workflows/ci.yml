@@ -48,6 +48,9 @@ jobs:
       - name: Test temporary attestation recovery
         run: node --test scripts/attestation-recovery/*.test.cjs
 
+      - name: Test compatibility response sanitization
+        run: node --import tsx --test compatibility/capture.test.ts
+
       - name: Signatures of the installed packages
         run: bash scripts/attestation-recovery/audit-signatures.sh
 
@@ -127,6 +130,11 @@ jobs:
       - name: End-to-end tests
         run: npm run test:e2e
 
+      - name: Isolated Node compatibility scenario
+        env:
+          E2E_DATA_DIR: ${{ runner.temp }}/status-compatibility-node
+        run: npx playwright test --config playwright.compatibility.config.ts
+
       - name: Upload test reports
         if: always()
         uses: actions/upload-artifact@v7
@@ -135,6 +143,8 @@ jobs:
           path: |
             playwright-report/
             test-results/
+            compatibility-report/
+            compatibility-results/
           if-no-files-found: ignore
 
   cloudflare-board:
@@ -196,6 +206,13 @@ jobs:
 
       - name: Board browser and Worker integration tests
         run: npm run test:e2e -w @bsp/board
+
+      - name: Isolated Worker compatibility scenario
+        run: |
+          npm run build -w @bsp/admin
+          npm run build -w @bsp/status
+          cd apps/board
+          ../../node_modules/.bin/playwright test --config ../../playwright.worker-compatibility.config.ts
 
       - name: Upload board test reports
         if: always()

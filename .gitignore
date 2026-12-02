@@ -6,6 +6,8 @@ data/
 *.sqlite
 *.tsbuildinfo
 coverage/
+compatibility-report/
+compatibility-results/
 playwright-report/
 test-results/
 .e2e/
