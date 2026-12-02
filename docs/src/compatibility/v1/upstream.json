@@ -1,0 +1,3289 @@
+{
+  "schemaVersion": 1,
+  "revision": "5453e1b537de314c313270a24b1450f137b43a9c",
+  "browserCalls": {
+    "reader": [
+      "GET /api/v1/public/access",
+      "GET /api/v1/public/events",
+      "GET /api/v1/public/incidents?limit=20",
+      "GET /api/v1/public/layout",
+      "GET /api/v1/public/locales",
+      "GET /api/v1/public/locales/en",
+      "GET /api/v1/public/maintenances",
+      "GET /api/v1/public/status",
+      "GET /api/v1/public/subscriptions/options"
+    ],
+    "operator": [
+      "GET /api/v1/admin/incident-templates",
+      "GET /api/v1/admin/incidents",
+      "GET /api/v1/admin/maintenance",
+      "GET /api/v1/admin/monitors",
+      "GET /api/v1/admin/subscribers/settings",
+      "GET /api/v1/auth/session",
+      "GET /api/v1/setup/status",
+      "POST /api/v1/admin/incidents"
+    ]
+  },
+  "observations": [
+    {
+      "role": "reader",
+      "kind": "canonical",
+      "method": "GET",
+      "path": "/api/v1/public/status",
+      "status": 200,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": {
+        "branding": {
+          "id": 1,
+          "siteName": "My Status Page",
+          "logoUrl": null,
+          "faviconUrl": null,
+          "primaryColor": "#000000",
+          "accentColor": "#497cff",
+          "customCss": null,
+          "updatedAt": "<time>",
+          "backgroundColor": "#faf8ff",
+          "cardBackground": "#f2f3ff",
+          "cardBorderColor": "#c6c6cd",
+          "textColor": "#131b2e",
+          "textMutedColor": "#505f76",
+          "statusUpColor": "#22c55e",
+          "statusDownColor": "#ba1a1a",
+          "statusDegradedColor": "#eab308",
+          "enabled": 0,
+          "logoType": "image",
+          "logoText": null,
+          "elevatedBackground": "#e2e7ff",
+          "chartBackground": "#f2f3ff",
+          "chartGridColor": "#c6c6cd",
+          "logoLightUrl": null,
+          "logoDarkUrl": null,
+          "statusPartialColor": "#f97316",
+          "uptimeThresholdUp": 99.9,
+          "uptimeThresholdDegraded": 99,
+          "uptimeThresholdPartial": 95,
+          "showHero": 1,
+          "showFooter": 1,
+          "showProjectLink": 1
+        },
+        "monitors": [
+          {
+            "id": 1,
+            "name": "Compatibility public",
+            "type": "webhook",
+            "currentStatus": "pending",
+            "lastCheckedAt": null
+          }
+        ],
+        "activeIncidents": [
+          {
+            "id": 1,
+            "title": "Compatibility published",
+            "status": "investigating",
+            "impact": "minor",
+            "startedAt": "<time>",
+            "resolvedAt": null,
+            "createdAt": "<time>",
+            "updatedAt": "<time>",
+            "draft": false,
+            "autoMonitorId": null,
+            "titleTranslations": {},
+            "updates": [
+              {
+                "id": 1,
+                "incidentId": 1,
+                "body": "Investigating",
+                "status": "investigating",
+                "postedAt": "<time>",
+                "bodyTranslations": {}
+              }
+            ],
+            "monitorIds": [
+              1
+            ]
+          },
+          {
+            "id": 3,
+            "title": "Compatibility no links",
+            "status": "investigating",
+            "impact": "minor",
+            "startedAt": "<time>",
+            "resolvedAt": null,
+            "createdAt": "<time>",
+            "updatedAt": "<time>",
+            "draft": false,
+            "autoMonitorId": null,
+            "titleTranslations": {},
+            "updates": [],
+            "monitorIds": []
+          },
+          {
+            "id": 4,
+            "title": "Compatibility no updates",
+            "status": "investigating",
+            "impact": "minor",
+            "startedAt": "<time>",
+            "resolvedAt": null,
+            "createdAt": "<time>",
+            "updatedAt": "<time>",
+            "draft": false,
+            "autoMonitorId": null,
+            "titleTranslations": {},
+            "updates": [],
+            "monitorIds": [
+              1
+            ]
+          }
+        ],
+        "activeMaintenanceWindows": [],
+        "monitorDependencies": []
+      },
+      "rawBody": "{\"branding\":{\"id\":1,\"siteName\":\"My Status Page\",\"logoUrl\":null,\"faviconUrl\":null,\"primaryColor\":\"#000000\",\"accentColor\":\"#497cff\",\"customCss\":null,\"updatedAt\":\"<time>\",\"backgroundColor\":\"#faf8ff\",\"cardBackground\":\"#f2f3ff\",\"cardBorderColor\":\"#c6c6cd\",\"textColor\":\"#131b2e\",\"textMutedColor\":\"#505f76\",\"statusUpColor\":\"#22c55e\",\"statusDownColor\":\"#ba1a1a\",\"statusDegradedColor\":\"#eab308\",\"enabled\":0,\"logoType\":\"image\",\"logoText\":null,\"elevatedBackground\":\"#e2e7ff\",\"chartBackground\":\"#f2f3ff\",\"chartGridColor\":\"#c6c6cd\",\"logoLightUrl\":null,\"logoDarkUrl\":null,\"statusPartialColor\":\"#f97316\",\"uptimeThresholdUp\":99.9,\"uptimeThresholdDegraded\":99,\"uptimeThresholdPartial\":95,\"showHero\":1,\"showFooter\":1,\"showProjectLink\":1},\"monitors\":[{\"id\":1,\"name\":\"Compatibility public\",\"type\":\"webhook\",\"currentStatus\":\"pending\",\"lastCheckedAt\":null}],\"activeIncidents\":[{\"id\":1,\"title\":\"Compatibility published\",\"status\":\"investigating\",\"impact\":\"minor\",\"startedAt\":\"<time>\",\"resolvedAt\":null,\"createdAt\":\"<time>\",\"updatedAt\":\"<time>\",\"draft\":false,\"autoMonitorId\":null,\"titleTranslations\":{},\"updates\":[{\"id\":1,\"incidentId\":1,\"body\":\"Investigating\",\"status\":\"investigating\",\"postedAt\":\"<time>\",\"bodyTranslations\":{}}],\"monitorIds\":[1]},{\"id\":3,\"title\":\"Compatibility no links\",\"status\":\"investigating\",\"impact\":\"minor\",\"startedAt\":\"<time>\",\"resolvedAt\":null,\"createdAt\":\"<time>\",\"updatedAt\":\"<time>\",\"draft\":false,\"autoMonitorId\":null,\"titleTranslations\":{},\"updates\":[],\"monitorIds\":[]},{\"id\":4,\"title\":\"Compatibility no updates\",\"status\":\"investigating\",\"impact\":\"minor\",\"startedAt\":\"<time>\",\"resolvedAt\":null,\"createdAt\":\"<time>\",\"updatedAt\":\"<time>\",\"draft\":false,\"autoMonitorId\":null,\"titleTranslations\":{},\"updates\":[],\"monitorIds\":[1]}],\"activeMaintenanceWindows\":[],\"monitorDependencies\":[]}",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "reader",
+      "kind": "slash",
+      "method": "GET",
+      "path": "/api/v1/public/status/",
+      "status": 404,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": {
+        "message": "Route GET:/api/v1/public/status/ not found",
+        "error": "Not Found",
+        "statusCode": 404
+      },
+      "rawBody": "{\"message\":\"Route GET:/api/v1/public/status/ not found\",\"error\":\"Not Found\",\"statusCode\":404}",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "reader",
+      "kind": "wrong-method",
+      "method": "PUT",
+      "path": "/api/v1/public/status",
+      "status": 404,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": {
+        "message": "Route PUT:/api/v1/public/status not found",
+        "error": "Not Found",
+        "statusCode": 404
+      },
+      "rawBody": "{\"message\":\"Route PUT:/api/v1/public/status not found\",\"error\":\"Not Found\",\"statusCode\":404}",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "reader",
+      "kind": "canonical",
+      "method": "GET",
+      "path": "/api/v1/public/layout",
+      "status": 200,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": {
+        "tree": {
+          "id": "root",
+          "type": "page",
+          "children": [
+            {
+              "id": "monitor-1",
+              "type": "monitor",
+              "monitorId": 1,
+              "showUptimeBar": false,
+              "grid": {
+                "x": 0,
+                "y": 0,
+                "w": 12,
+                "h": 2
+              }
+            },
+            {
+              "id": "incidents",
+              "type": "incidents",
+              "filter": "all",
+              "limit": 5,
+              "grid": {
+                "x": 0,
+                "y": 2,
+                "w": 12,
+                "h": 4
+              }
+            },
+            {
+              "id": "maintenance",
+              "type": "maintenance",
+              "filter": "all",
+              "limit": 5,
+              "grid": {
+                "x": 0,
+                "y": 6,
+                "w": 12,
+                "h": 4
+              }
+            }
+          ]
+        },
+        "branding": {
+          "id": 1,
+          "siteName": "My Status Page",
+          "logoUrl": null,
+          "faviconUrl": null,
+          "primaryColor": "#000000",
+          "accentColor": "#497cff",
+          "customCss": null,
+          "updatedAt": "<time>",
+          "backgroundColor": "#faf8ff",
+          "cardBackground": "#f2f3ff",
+          "cardBorderColor": "#c6c6cd",
+          "textColor": "#131b2e",
+          "textMutedColor": "#505f76",
+          "statusUpColor": "#22c55e",
+          "statusDownColor": "#ba1a1a",
+          "statusDegradedColor": "#eab308",
+          "enabled": 0,
+          "logoType": "image",
+          "logoText": null,
+          "elevatedBackground": "#e2e7ff",
+          "chartBackground": "#f2f3ff",
+          "chartGridColor": "#c6c6cd",
+          "logoLightUrl": null,
+          "logoDarkUrl": null,
+          "statusPartialColor": "#f97316",
+          "uptimeThresholdUp": 99.9,
+          "uptimeThresholdDegraded": 99,
+          "uptimeThresholdPartial": 95,
+          "showHero": 1,
+          "showFooter": 1,
+          "showProjectLink": 1
+        }
+      },
+      "rawBody": "{\"tree\":{\"id\":\"root\",\"type\":\"page\",\"children\":[{\"id\":\"monitor-1\",\"type\":\"monitor\",\"monitorId\":1,\"showUptimeBar\":false,\"grid\":{\"x\":0,\"y\":0,\"w\":12,\"h\":2}},{\"id\":\"incidents\",\"type\":\"incidents\",\"filter\":\"all\",\"limit\":5,\"grid\":{\"x\":0,\"y\":2,\"w\":12,\"h\":4}},{\"id\":\"maintenance\",\"type\":\"maintenance\",\"filter\":\"all\",\"limit\":5,\"grid\":{\"x\":0,\"y\":6,\"w\":12,\"h\":4}}]},\"branding\":{\"id\":1,\"siteName\":\"My Status Page\",\"logoUrl\":null,\"faviconUrl\":null,\"primaryColor\":\"#000000\",\"accentColor\":\"#497cff\",\"customCss\":null,\"updatedAt\":\"<time>\",\"backgroundColor\":\"#faf8ff\",\"cardBackground\":\"#f2f3ff\",\"cardBorderColor\":\"#c6c6cd\",\"textColor\":\"#131b2e\",\"textMutedColor\":\"#505f76\",\"statusUpColor\":\"#22c55e\",\"statusDownColor\":\"#ba1a1a\",\"statusDegradedColor\":\"#eab308\",\"enabled\":0,\"logoType\":\"image\",\"logoText\":null,\"elevatedBackground\":\"#e2e7ff\",\"chartBackground\":\"#f2f3ff\",\"chartGridColor\":\"#c6c6cd\",\"logoLightUrl\":null,\"logoDarkUrl\":null,\"statusPartialColor\":\"#f97316\",\"uptimeThresholdUp\":99.9,\"uptimeThresholdDegraded\":99,\"uptimeThresholdPartial\":95,\"showHero\":1,\"showFooter\":1,\"showProjectLink\":1}}",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "reader",
+      "kind": "slash",
+      "method": "GET",
+      "path": "/api/v1/public/layout/",
+      "status": 404,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": {
+        "message": "Route GET:/api/v1/public/layout/ not found",
+        "error": "Not Found",
+        "statusCode": 404
+      },
+      "rawBody": "{\"message\":\"Route GET:/api/v1/public/layout/ not found\",\"error\":\"Not Found\",\"statusCode\":404}",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "reader",
+      "kind": "wrong-method",
+      "method": "PUT",
+      "path": "/api/v1/public/layout",
+      "status": 404,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": {
+        "message": "Route PUT:/api/v1/public/layout not found",
+        "error": "Not Found",
+        "statusCode": 404
+      },
+      "rawBody": "{\"message\":\"Route PUT:/api/v1/public/layout not found\",\"error\":\"Not Found\",\"statusCode\":404}",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "reader",
+      "kind": "canonical",
+      "method": "GET",
+      "path": "/api/v1/public/incidents?limit=1",
+      "status": 200,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": [
+        {
+          "id": 4,
+          "title": "Compatibility no updates",
+          "status": "investigating",
+          "impact": "minor",
+          "startedAt": "<time>",
+          "resolvedAt": null,
+          "createdAt": "<time>",
+          "updatedAt": "<time>",
+          "draft": false,
+          "autoMonitorId": null,
+          "titleTranslations": {},
+          "updates": [],
+          "monitorIds": [
+            1
+          ]
+        }
+      ],
+      "rawBody": "[{\"id\":4,\"title\":\"Compatibility no updates\",\"status\":\"investigating\",\"impact\":\"minor\",\"startedAt\":\"<time>\",\"resolvedAt\":null,\"createdAt\":\"<time>\",\"updatedAt\":\"<time>\",\"draft\":false,\"autoMonitorId\":null,\"titleTranslations\":{},\"updates\":[],\"monitorIds\":[1]}]",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "reader",
+      "kind": "slash",
+      "method": "GET",
+      "path": "/api/v1/public/incidents/?limit=1",
+      "status": 400,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": {
+        "error": "Invalid incident id"
+      },
+      "rawBody": "{\"error\":\"Invalid incident id\"}",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "reader",
+      "kind": "wrong-method",
+      "method": "PUT",
+      "path": "/api/v1/public/incidents?limit=1",
+      "status": 404,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": {
+        "message": "Route PUT:/api/v1/public/incidents?limit=1 not found",
+        "error": "Not Found",
+        "statusCode": 404
+      },
+      "rawBody": "{\"message\":\"Route PUT:/api/v1/public/incidents?limit=1 not found\",\"error\":\"Not Found\",\"statusCode\":404}",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "reader",
+      "kind": "canonical",
+      "method": "GET",
+      "path": "/api/v1/public/incidents?limit=20",
+      "status": 200,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": [
+        {
+          "id": 4,
+          "title": "Compatibility no updates",
+          "status": "investigating",
+          "impact": "minor",
+          "startedAt": "<time>",
+          "resolvedAt": null,
+          "createdAt": "<time>",
+          "updatedAt": "<time>",
+          "draft": false,
+          "autoMonitorId": null,
+          "titleTranslations": {},
+          "updates": [],
+          "monitorIds": [
+            1
+          ]
+        },
+        {
+          "id": 3,
+          "title": "Compatibility no links",
+          "status": "investigating",
+          "impact": "minor",
+          "startedAt": "<time>",
+          "resolvedAt": null,
+          "createdAt": "<time>",
+          "updatedAt": "<time>",
+          "draft": false,
+          "autoMonitorId": null,
+          "titleTranslations": {},
+          "updates": [],
+          "monitorIds": []
+        },
+        {
+          "id": 1,
+          "title": "Compatibility published",
+          "status": "investigating",
+          "impact": "minor",
+          "startedAt": "<time>",
+          "resolvedAt": null,
+          "createdAt": "<time>",
+          "updatedAt": "<time>",
+          "draft": false,
+          "autoMonitorId": null,
+          "titleTranslations": {},
+          "updates": [
+            {
+              "id": 1,
+              "incidentId": 1,
+              "body": "Investigating",
+              "status": "investigating",
+              "postedAt": "<time>",
+              "bodyTranslations": {}
+            }
+          ],
+          "monitorIds": [
+            1
+          ]
+        }
+      ],
+      "rawBody": "[{\"id\":4,\"title\":\"Compatibility no updates\",\"status\":\"investigating\",\"impact\":\"minor\",\"startedAt\":\"<time>\",\"resolvedAt\":null,\"createdAt\":\"<time>\",\"updatedAt\":\"<time>\",\"draft\":false,\"autoMonitorId\":null,\"titleTranslations\":{},\"updates\":[],\"monitorIds\":[1]},{\"id\":3,\"title\":\"Compatibility no links\",\"status\":\"investigating\",\"impact\":\"minor\",\"startedAt\":\"<time>\",\"resolvedAt\":null,\"createdAt\":\"<time>\",\"updatedAt\":\"<time>\",\"draft\":false,\"autoMonitorId\":null,\"titleTranslations\":{},\"updates\":[],\"monitorIds\":[]},{\"id\":1,\"title\":\"Compatibility published\",\"status\":\"investigating\",\"impact\":\"minor\",\"startedAt\":\"<time>\",\"resolvedAt\":null,\"createdAt\":\"<time>\",\"updatedAt\":\"<time>\",\"draft\":false,\"autoMonitorId\":null,\"titleTranslations\":{},\"updates\":[{\"id\":1,\"incidentId\":1,\"body\":\"Investigating\",\"status\":\"investigating\",\"postedAt\":\"<time>\",\"bodyTranslations\":{}}],\"monitorIds\":[1]}]",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "reader",
+      "kind": "slash",
+      "method": "GET",
+      "path": "/api/v1/public/incidents/?limit=20",
+      "status": 400,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": {
+        "error": "Invalid incident id"
+      },
+      "rawBody": "{\"error\":\"Invalid incident id\"}",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "reader",
+      "kind": "wrong-method",
+      "method": "PUT",
+      "path": "/api/v1/public/incidents?limit=20",
+      "status": 404,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": {
+        "message": "Route PUT:/api/v1/public/incidents?limit=20 not found",
+        "error": "Not Found",
+        "statusCode": 404
+      },
+      "rawBody": "{\"message\":\"Route PUT:/api/v1/public/incidents?limit=20 not found\",\"error\":\"Not Found\",\"statusCode\":404}",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "reader",
+      "kind": "canonical",
+      "method": "GET",
+      "path": "/api/v1/public/access",
+      "status": 200,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": {
+        "private": true,
+        "signedIn": true,
+        "email": "<redacted>",
+        "role": "viewer",
+        "passwordChangeRequired": "<redacted>",
+        "branding": {
+          "id": 1,
+          "siteName": "My Status Page",
+          "logoUrl": null,
+          "faviconUrl": null,
+          "primaryColor": "#000000",
+          "accentColor": "#497cff",
+          "customCss": null,
+          "updatedAt": "<time>",
+          "backgroundColor": "#faf8ff",
+          "cardBackground": "#f2f3ff",
+          "cardBorderColor": "#c6c6cd",
+          "textColor": "#131b2e",
+          "textMutedColor": "#505f76",
+          "statusUpColor": "#22c55e",
+          "statusDownColor": "#ba1a1a",
+          "statusDegradedColor": "#eab308",
+          "enabled": 0,
+          "logoType": "image",
+          "logoText": null,
+          "elevatedBackground": "#e2e7ff",
+          "chartBackground": "#f2f3ff",
+          "chartGridColor": "#c6c6cd",
+          "logoLightUrl": null,
+          "logoDarkUrl": null,
+          "statusPartialColor": "#f97316",
+          "uptimeThresholdUp": 99.9,
+          "uptimeThresholdDegraded": 99,
+          "uptimeThresholdPartial": 95,
+          "showHero": 1,
+          "showFooter": 1,
+          "showProjectLink": 1
+        }
+      },
+      "rawBody": "{\"private\":true,\"signedIn\":true,\"email\":\"<redacted>\",\"role\":\"viewer\",\"passwordChangeRequired\":\"<redacted>\",\"branding\":{\"id\":1,\"siteName\":\"My Status Page\",\"logoUrl\":null,\"faviconUrl\":null,\"primaryColor\":\"#000000\",\"accentColor\":\"#497cff\",\"customCss\":null,\"updatedAt\":\"<time>\",\"backgroundColor\":\"#faf8ff\",\"cardBackground\":\"#f2f3ff\",\"cardBorderColor\":\"#c6c6cd\",\"textColor\":\"#131b2e\",\"textMutedColor\":\"#505f76\",\"statusUpColor\":\"#22c55e\",\"statusDownColor\":\"#ba1a1a\",\"statusDegradedColor\":\"#eab308\",\"enabled\":0,\"logoType\":\"image\",\"logoText\":null,\"elevatedBackground\":\"#e2e7ff\",\"chartBackground\":\"#f2f3ff\",\"chartGridColor\":\"#c6c6cd\",\"logoLightUrl\":null,\"logoDarkUrl\":null,\"statusPartialColor\":\"#f97316\",\"uptimeThresholdUp\":99.9,\"uptimeThresholdDegraded\":99,\"uptimeThresholdPartial\":95,\"showHero\":1,\"showFooter\":1,\"showProjectLink\":1}}",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "reader",
+      "kind": "slash",
+      "method": "GET",
+      "path": "/api/v1/public/access/",
+      "status": 404,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": {
+        "message": "Route GET:/api/v1/public/access/ not found",
+        "error": "Not Found",
+        "statusCode": 404
+      },
+      "rawBody": "{\"message\":\"Route GET:/api/v1/public/access/ not found\",\"error\":\"Not Found\",\"statusCode\":404}",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "reader",
+      "kind": "wrong-method",
+      "method": "PUT",
+      "path": "/api/v1/public/access",
+      "status": 404,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": {
+        "message": "Route PUT:/api/v1/public/access not found",
+        "error": "Not Found",
+        "statusCode": 404
+      },
+      "rawBody": "{\"message\":\"Route PUT:/api/v1/public/access not found\",\"error\":\"Not Found\",\"statusCode\":404}",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "reader",
+      "kind": "canonical",
+      "method": "GET",
+      "path": "/api/v1/public/locales",
+      "status": 200,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": [
+        {
+          "code": "en",
+          "name": "English",
+          "isDefault": 1
+        }
+      ],
+      "rawBody": "[{\"code\":\"en\",\"name\":\"English\",\"isDefault\":1}]",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "reader",
+      "kind": "slash",
+      "method": "GET",
+      "path": "/api/v1/public/locales/",
+      "status": 200,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": [
+        {
+          "code": "en",
+          "name": "English",
+          "isDefault": 1
+        }
+      ],
+      "rawBody": "[{\"code\":\"en\",\"name\":\"English\",\"isDefault\":1}]",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "reader",
+      "kind": "wrong-method",
+      "method": "PUT",
+      "path": "/api/v1/public/locales",
+      "status": 404,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": {
+        "message": "Route PUT:/api/v1/public/locales not found",
+        "error": "Not Found",
+        "statusCode": 404
+      },
+      "rawBody": "{\"message\":\"Route PUT:/api/v1/public/locales not found\",\"error\":\"Not Found\",\"statusCode\":404}",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "reader",
+      "kind": "canonical",
+      "method": "GET",
+      "path": "/api/v1/public/locales/en",
+      "status": 200,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": {
+        "code": "en",
+        "name": "English",
+        "translations": {}
+      },
+      "rawBody": "{\"code\":\"en\",\"name\":\"English\",\"translations\":{}}",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "reader",
+      "kind": "slash",
+      "method": "GET",
+      "path": "/api/v1/public/locales/en/",
+      "status": 404,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": {
+        "message": "Route GET:/api/v1/public/locales/en/ not found",
+        "error": "Not Found",
+        "statusCode": 404
+      },
+      "rawBody": "{\"message\":\"Route GET:/api/v1/public/locales/en/ not found\",\"error\":\"Not Found\",\"statusCode\":404}",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "reader",
+      "kind": "wrong-method",
+      "method": "PUT",
+      "path": "/api/v1/public/locales/en",
+      "status": 404,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": {
+        "message": "Route PUT:/api/v1/public/locales/en not found",
+        "error": "Not Found",
+        "statusCode": 404
+      },
+      "rawBody": "{\"message\":\"Route PUT:/api/v1/public/locales/en not found\",\"error\":\"Not Found\",\"statusCode\":404}",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "reader",
+      "kind": "canonical",
+      "method": "GET",
+      "path": "/api/v1/public/subscriptions/options",
+      "status": 200,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": {
+        "methods": [],
+        "events": [
+          "incident.created",
+          "incident.updated",
+          "incident.resolved",
+          "maintenance.scheduled"
+        ],
+        "allowComponentScope": true,
+        "components": [
+          {
+            "id": 1,
+            "name": "Compatibility public"
+          }
+        ],
+        "tags": [],
+        "baseUrl": "<origin>"
+      },
+      "rawBody": "{\"methods\":[],\"events\":[\"incident.created\",\"incident.updated\",\"incident.resolved\",\"maintenance.scheduled\"],\"allowComponentScope\":true,\"components\":[{\"id\":1,\"name\":\"Compatibility public\"}],\"tags\":[],\"baseUrl\":\"<origin>\"}",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "reader",
+      "kind": "slash",
+      "method": "GET",
+      "path": "/api/v1/public/subscriptions/options/",
+      "status": 404,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": {
+        "message": "Route GET:/api/v1/public/subscriptions/options/ not found",
+        "error": "Not Found",
+        "statusCode": 404
+      },
+      "rawBody": "{\"message\":\"Route GET:/api/v1/public/subscriptions/options/ not found\",\"error\":\"Not Found\",\"statusCode\":404}",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "reader",
+      "kind": "wrong-method",
+      "method": "PUT",
+      "path": "/api/v1/public/subscriptions/options",
+      "status": 404,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": {
+        "message": "Route PUT:/api/v1/public/subscriptions/options not found",
+        "error": "Not Found",
+        "statusCode": 404
+      },
+      "rawBody": "{\"message\":\"Route PUT:/api/v1/public/subscriptions/options not found\",\"error\":\"Not Found\",\"statusCode\":404}",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "reader",
+      "kind": "canonical",
+      "method": "GET",
+      "path": "/api/v1/admin/incident-templates",
+      "status": 403,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": {
+        "error": "Forbidden"
+      },
+      "rawBody": "{\"error\":\"Forbidden\"}",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "reader",
+      "kind": "slash",
+      "method": "GET",
+      "path": "/api/v1/admin/incident-templates/",
+      "status": 403,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": {
+        "error": "Forbidden"
+      },
+      "rawBody": "{\"error\":\"Forbidden\"}",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "reader",
+      "kind": "wrong-method",
+      "method": "PUT",
+      "path": "/api/v1/admin/incident-templates",
+      "status": 404,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": {
+        "message": "Route PUT:/api/v1/admin/incident-templates not found",
+        "error": "Not Found",
+        "statusCode": 404
+      },
+      "rawBody": "{\"message\":\"Route PUT:/api/v1/admin/incident-templates not found\",\"error\":\"Not Found\",\"statusCode\":404}",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "reader",
+      "kind": "canonical",
+      "method": "GET",
+      "path": "/api/v1/admin/subscribers/settings",
+      "status": 403,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": {
+        "error": "Forbidden"
+      },
+      "rawBody": "{\"error\":\"Forbidden\"}",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "reader",
+      "kind": "slash",
+      "method": "GET",
+      "path": "/api/v1/admin/subscribers/settings/",
+      "status": 404,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": {
+        "message": "Route GET:/api/v1/admin/subscribers/settings/ not found",
+        "error": "Not Found",
+        "statusCode": 404
+      },
+      "rawBody": "{\"message\":\"Route GET:/api/v1/admin/subscribers/settings/ not found\",\"error\":\"Not Found\",\"statusCode\":404}",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "reader",
+      "kind": "wrong-method",
+      "method": "PUT",
+      "path": "/api/v1/admin/subscribers/settings",
+      "status": 403,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": {
+        "error": "Invalid CSRF token"
+      },
+      "rawBody": "{\"error\":\"Invalid CSRF token\"}",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "reader",
+      "kind": "canonical",
+      "method": "GET",
+      "path": "/api/v1/auth/session",
+      "status": 200,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": {
+        "userId": 4,
+        "email": "<redacted>",
+        "role": "viewer",
+        "mustChangePassword": "<redacted>",
+        "twoFactorEnabled": false,
+        "authMethod": "password"
+      },
+      "rawBody": "{\"userId\":4,\"email\":\"<redacted>\",\"role\":\"viewer\",\"mustChangePassword\":\"<redacted>\",\"twoFactorEnabled\":false,\"authMethod\":\"password\"}",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "reader",
+      "kind": "slash",
+      "method": "GET",
+      "path": "/api/v1/auth/session/",
+      "status": 404,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": {
+        "message": "Route GET:/api/v1/auth/session/ not found",
+        "error": "Not Found",
+        "statusCode": 404
+      },
+      "rawBody": "{\"message\":\"Route GET:/api/v1/auth/session/ not found\",\"error\":\"Not Found\",\"statusCode\":404}",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "reader",
+      "kind": "wrong-method",
+      "method": "PUT",
+      "path": "/api/v1/auth/session",
+      "status": 404,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": {
+        "message": "Route PUT:/api/v1/auth/session not found",
+        "error": "Not Found",
+        "statusCode": 404
+      },
+      "rawBody": "{\"message\":\"Route PUT:/api/v1/auth/session not found\",\"error\":\"Not Found\",\"statusCode\":404}",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "reader",
+      "kind": "canonical",
+      "method": "GET",
+      "path": "/api/v1/setup/status",
+      "status": 200,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": {
+        "needsSetup": false
+      },
+      "rawBody": "{\"needsSetup\":false}",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "reader",
+      "kind": "slash",
+      "method": "GET",
+      "path": "/api/v1/setup/status/",
+      "status": 404,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": {
+        "message": "Route GET:/api/v1/setup/status/ not found",
+        "error": "Not Found",
+        "statusCode": 404
+      },
+      "rawBody": "{\"message\":\"Route GET:/api/v1/setup/status/ not found\",\"error\":\"Not Found\",\"statusCode\":404}",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "reader",
+      "kind": "wrong-method",
+      "method": "PUT",
+      "path": "/api/v1/setup/status",
+      "status": 404,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": {
+        "message": "Route PUT:/api/v1/setup/status not found",
+        "error": "Not Found",
+        "statusCode": 404
+      },
+      "rawBody": "{\"message\":\"Route PUT:/api/v1/setup/status not found\",\"error\":\"Not Found\",\"statusCode\":404}",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "reader",
+      "kind": "canonical",
+      "method": "GET",
+      "path": "/api/v1/public/incidents/1",
+      "status": 200,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": {
+        "id": 1,
+        "title": "Compatibility published",
+        "status": "investigating",
+        "impact": "minor",
+        "startedAt": "<time>",
+        "resolvedAt": null,
+        "createdAt": "<time>",
+        "updatedAt": "<time>",
+        "draft": false,
+        "autoMonitorId": null,
+        "titleTranslations": {},
+        "updates": [
+          {
+            "id": 1,
+            "incidentId": 1,
+            "body": "Investigating",
+            "status": "investigating",
+            "postedAt": "<time>",
+            "bodyTranslations": {}
+          }
+        ],
+        "monitorIds": [
+          1
+        ]
+      },
+      "rawBody": "{\"id\":1,\"title\":\"Compatibility published\",\"status\":\"investigating\",\"impact\":\"minor\",\"startedAt\":\"<time>\",\"resolvedAt\":null,\"createdAt\":\"<time>\",\"updatedAt\":\"<time>\",\"draft\":false,\"autoMonitorId\":null,\"titleTranslations\":{},\"updates\":[{\"id\":1,\"incidentId\":1,\"body\":\"Investigating\",\"status\":\"investigating\",\"postedAt\":\"<time>\",\"bodyTranslations\":{}}],\"monitorIds\":[1]}",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "reader",
+      "kind": "slash",
+      "method": "GET",
+      "path": "/api/v1/public/incidents/1/",
+      "status": 404,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": {
+        "message": "Route GET:/api/v1/public/incidents/1/ not found",
+        "error": "Not Found",
+        "statusCode": 404
+      },
+      "rawBody": "{\"message\":\"Route GET:/api/v1/public/incidents/1/ not found\",\"error\":\"Not Found\",\"statusCode\":404}",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "reader",
+      "kind": "wrong-method",
+      "method": "PUT",
+      "path": "/api/v1/public/incidents/1",
+      "status": 404,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": {
+        "message": "Route PUT:/api/v1/public/incidents/1 not found",
+        "error": "Not Found",
+        "statusCode": 404
+      },
+      "rawBody": "{\"message\":\"Route PUT:/api/v1/public/incidents/1 not found\",\"error\":\"Not Found\",\"statusCode\":404}",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "reader",
+      "kind": "canonical",
+      "method": "GET",
+      "path": "/api/v1/public/maintenances",
+      "status": 200,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": [
+        {
+          "id": 1,
+          "name": "Compatibility past",
+          "description": null,
+          "startsAt": "<time>",
+          "endsAt": "<time>",
+          "monitorIds": [],
+          "state": "past"
+        }
+      ],
+      "rawBody": "[{\"id\":1,\"name\":\"Compatibility past\",\"description\":null,\"startsAt\":\"<time>\",\"endsAt\":\"<time>\",\"monitorIds\":[],\"state\":\"past\"}]",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "reader",
+      "kind": "slash",
+      "method": "GET",
+      "path": "/api/v1/public/maintenances/",
+      "status": 404,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": {
+        "message": "Route GET:/api/v1/public/maintenances/ not found",
+        "error": "Not Found",
+        "statusCode": 404
+      },
+      "rawBody": "{\"message\":\"Route GET:/api/v1/public/maintenances/ not found\",\"error\":\"Not Found\",\"statusCode\":404}",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "reader",
+      "kind": "wrong-method",
+      "method": "PUT",
+      "path": "/api/v1/public/maintenances",
+      "status": 404,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": {
+        "message": "Route PUT:/api/v1/public/maintenances not found",
+        "error": "Not Found",
+        "statusCode": 404
+      },
+      "rawBody": "{\"message\":\"Route PUT:/api/v1/public/maintenances not found\",\"error\":\"Not Found\",\"statusCode\":404}",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "reader",
+      "kind": "canonical",
+      "method": "GET",
+      "path": "/api/v1/admin/monitors",
+      "status": 403,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": {
+        "error": "Forbidden"
+      },
+      "rawBody": "{\"error\":\"Forbidden\"}",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "reader",
+      "kind": "slash",
+      "method": "GET",
+      "path": "/api/v1/admin/monitors/",
+      "status": 403,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": {
+        "error": "Forbidden"
+      },
+      "rawBody": "{\"error\":\"Forbidden\"}",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "reader",
+      "kind": "wrong-method",
+      "method": "PUT",
+      "path": "/api/v1/admin/monitors",
+      "status": 404,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": {
+        "message": "Route PUT:/api/v1/admin/monitors not found",
+        "error": "Not Found",
+        "statusCode": 404
+      },
+      "rawBody": "{\"message\":\"Route PUT:/api/v1/admin/monitors not found\",\"error\":\"Not Found\",\"statusCode\":404}",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "reader",
+      "kind": "canonical",
+      "method": "GET",
+      "path": "/api/v1/admin/incidents",
+      "status": 403,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": {
+        "error": "Forbidden"
+      },
+      "rawBody": "{\"error\":\"Forbidden\"}",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "reader",
+      "kind": "slash",
+      "method": "GET",
+      "path": "/api/v1/admin/incidents/",
+      "status": 403,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": {
+        "error": "Forbidden"
+      },
+      "rawBody": "{\"error\":\"Forbidden\"}",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "reader",
+      "kind": "wrong-method",
+      "method": "PUT",
+      "path": "/api/v1/admin/incidents",
+      "status": 404,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": {
+        "message": "Route PUT:/api/v1/admin/incidents not found",
+        "error": "Not Found",
+        "statusCode": 404
+      },
+      "rawBody": "{\"message\":\"Route PUT:/api/v1/admin/incidents not found\",\"error\":\"Not Found\",\"statusCode\":404}",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "reader",
+      "kind": "canonical",
+      "method": "GET",
+      "path": "/api/v1/admin/maintenance",
+      "status": 403,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": {
+        "error": "Forbidden"
+      },
+      "rawBody": "{\"error\":\"Forbidden\"}",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "reader",
+      "kind": "slash",
+      "method": "GET",
+      "path": "/api/v1/admin/maintenance/",
+      "status": 403,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": {
+        "error": "Forbidden"
+      },
+      "rawBody": "{\"error\":\"Forbidden\"}",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "reader",
+      "kind": "wrong-method",
+      "method": "PUT",
+      "path": "/api/v1/admin/maintenance",
+      "status": 404,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": {
+        "message": "Route PUT:/api/v1/admin/maintenance not found",
+        "error": "Not Found",
+        "statusCode": 404
+      },
+      "rawBody": "{\"message\":\"Route PUT:/api/v1/admin/maintenance not found\",\"error\":\"Not Found\",\"statusCode\":404}",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "reader",
+      "kind": "canonical",
+      "method": "GET",
+      "path": "/api/v1/unsupported",
+      "status": 404,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": {
+        "message": "Route GET:/api/v1/unsupported not found",
+        "error": "Not Found",
+        "statusCode": 404
+      },
+      "rawBody": "{\"message\":\"Route GET:/api/v1/unsupported not found\",\"error\":\"Not Found\",\"statusCode\":404}",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "reader",
+      "kind": "slash",
+      "method": "GET",
+      "path": "/api/v1/unsupported/",
+      "status": 404,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": {
+        "message": "Route GET:/api/v1/unsupported/ not found",
+        "error": "Not Found",
+        "statusCode": 404
+      },
+      "rawBody": "{\"message\":\"Route GET:/api/v1/unsupported/ not found\",\"error\":\"Not Found\",\"statusCode\":404}",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "reader",
+      "kind": "wrong-method",
+      "method": "PUT",
+      "path": "/api/v1/unsupported",
+      "status": 404,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": {
+        "message": "Route PUT:/api/v1/unsupported not found",
+        "error": "Not Found",
+        "statusCode": 404
+      },
+      "rawBody": "{\"message\":\"Route PUT:/api/v1/unsupported not found\",\"error\":\"Not Found\",\"statusCode\":404}",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "reader",
+      "kind": "canonical",
+      "method": "POST",
+      "path": "/api/v1/admin/incidents",
+      "status": 403,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": {
+        "error": "Invalid CSRF token"
+      },
+      "rawBody": "{\"error\":\"Invalid CSRF token\"}",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "reader",
+      "kind": "slash",
+      "method": "POST",
+      "path": "/api/v1/admin/incidents/",
+      "status": 403,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": {
+        "error": "Invalid CSRF token"
+      },
+      "rawBody": "{\"error\":\"Invalid CSRF token\"}",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "reader",
+      "kind": "wrong-method",
+      "method": "GET",
+      "path": "/api/v1/admin/incidents",
+      "status": 403,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": {
+        "error": "Forbidden"
+      },
+      "rawBody": "{\"error\":\"Forbidden\"}",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "operator",
+      "kind": "canonical",
+      "method": "GET",
+      "path": "/api/v1/public/status",
+      "status": 200,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": {
+        "branding": {
+          "id": 1,
+          "siteName": "My Status Page",
+          "logoUrl": null,
+          "faviconUrl": null,
+          "primaryColor": "#000000",
+          "accentColor": "#497cff",
+          "customCss": null,
+          "updatedAt": "<time>",
+          "backgroundColor": "#faf8ff",
+          "cardBackground": "#f2f3ff",
+          "cardBorderColor": "#c6c6cd",
+          "textColor": "#131b2e",
+          "textMutedColor": "#505f76",
+          "statusUpColor": "#22c55e",
+          "statusDownColor": "#ba1a1a",
+          "statusDegradedColor": "#eab308",
+          "enabled": 0,
+          "logoType": "image",
+          "logoText": null,
+          "elevatedBackground": "#e2e7ff",
+          "chartBackground": "#f2f3ff",
+          "chartGridColor": "#c6c6cd",
+          "logoLightUrl": null,
+          "logoDarkUrl": null,
+          "statusPartialColor": "#f97316",
+          "uptimeThresholdUp": 99.9,
+          "uptimeThresholdDegraded": 99,
+          "uptimeThresholdPartial": 95,
+          "showHero": 1,
+          "showFooter": 1,
+          "showProjectLink": 1
+        },
+        "monitors": [
+          {
+            "id": 1,
+            "name": "Compatibility public",
+            "type": "webhook",
+            "currentStatus": "pending",
+            "lastCheckedAt": null
+          }
+        ],
+        "activeIncidents": [
+          {
+            "id": 1,
+            "title": "Compatibility published",
+            "status": "investigating",
+            "impact": "minor",
+            "startedAt": "<time>",
+            "resolvedAt": null,
+            "createdAt": "<time>",
+            "updatedAt": "<time>",
+            "draft": false,
+            "autoMonitorId": null,
+            "titleTranslations": {},
+            "updates": [
+              {
+                "id": 1,
+                "incidentId": 1,
+                "body": "Investigating",
+                "status": "investigating",
+                "postedAt": "<time>",
+                "bodyTranslations": {}
+              }
+            ],
+            "monitorIds": [
+              1
+            ]
+          },
+          {
+            "id": 3,
+            "title": "Compatibility no links",
+            "status": "investigating",
+            "impact": "minor",
+            "startedAt": "<time>",
+            "resolvedAt": null,
+            "createdAt": "<time>",
+            "updatedAt": "<time>",
+            "draft": false,
+            "autoMonitorId": null,
+            "titleTranslations": {},
+            "updates": [],
+            "monitorIds": []
+          },
+          {
+            "id": 4,
+            "title": "Compatibility no updates",
+            "status": "investigating",
+            "impact": "minor",
+            "startedAt": "<time>",
+            "resolvedAt": null,
+            "createdAt": "<time>",
+            "updatedAt": "<time>",
+            "draft": false,
+            "autoMonitorId": null,
+            "titleTranslations": {},
+            "updates": [],
+            "monitorIds": [
+              1
+            ]
+          }
+        ],
+        "activeMaintenanceWindows": [],
+        "monitorDependencies": []
+      },
+      "rawBody": "{\"branding\":{\"id\":1,\"siteName\":\"My Status Page\",\"logoUrl\":null,\"faviconUrl\":null,\"primaryColor\":\"#000000\",\"accentColor\":\"#497cff\",\"customCss\":null,\"updatedAt\":\"<time>\",\"backgroundColor\":\"#faf8ff\",\"cardBackground\":\"#f2f3ff\",\"cardBorderColor\":\"#c6c6cd\",\"textColor\":\"#131b2e\",\"textMutedColor\":\"#505f76\",\"statusUpColor\":\"#22c55e\",\"statusDownColor\":\"#ba1a1a\",\"statusDegradedColor\":\"#eab308\",\"enabled\":0,\"logoType\":\"image\",\"logoText\":null,\"elevatedBackground\":\"#e2e7ff\",\"chartBackground\":\"#f2f3ff\",\"chartGridColor\":\"#c6c6cd\",\"logoLightUrl\":null,\"logoDarkUrl\":null,\"statusPartialColor\":\"#f97316\",\"uptimeThresholdUp\":99.9,\"uptimeThresholdDegraded\":99,\"uptimeThresholdPartial\":95,\"showHero\":1,\"showFooter\":1,\"showProjectLink\":1},\"monitors\":[{\"id\":1,\"name\":\"Compatibility public\",\"type\":\"webhook\",\"currentStatus\":\"pending\",\"lastCheckedAt\":null}],\"activeIncidents\":[{\"id\":1,\"title\":\"Compatibility published\",\"status\":\"investigating\",\"impact\":\"minor\",\"startedAt\":\"<time>\",\"resolvedAt\":null,\"createdAt\":\"<time>\",\"updatedAt\":\"<time>\",\"draft\":false,\"autoMonitorId\":null,\"titleTranslations\":{},\"updates\":[{\"id\":1,\"incidentId\":1,\"body\":\"Investigating\",\"status\":\"investigating\",\"postedAt\":\"<time>\",\"bodyTranslations\":{}}],\"monitorIds\":[1]},{\"id\":3,\"title\":\"Compatibility no links\",\"status\":\"investigating\",\"impact\":\"minor\",\"startedAt\":\"<time>\",\"resolvedAt\":null,\"createdAt\":\"<time>\",\"updatedAt\":\"<time>\",\"draft\":false,\"autoMonitorId\":null,\"titleTranslations\":{},\"updates\":[],\"monitorIds\":[]},{\"id\":4,\"title\":\"Compatibility no updates\",\"status\":\"investigating\",\"impact\":\"minor\",\"startedAt\":\"<time>\",\"resolvedAt\":null,\"createdAt\":\"<time>\",\"updatedAt\":\"<time>\",\"draft\":false,\"autoMonitorId\":null,\"titleTranslations\":{},\"updates\":[],\"monitorIds\":[1]}],\"activeMaintenanceWindows\":[],\"monitorDependencies\":[]}",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "operator",
+      "kind": "slash",
+      "method": "GET",
+      "path": "/api/v1/public/status/",
+      "status": 404,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": {
+        "message": "Route GET:/api/v1/public/status/ not found",
+        "error": "Not Found",
+        "statusCode": 404
+      },
+      "rawBody": "{\"message\":\"Route GET:/api/v1/public/status/ not found\",\"error\":\"Not Found\",\"statusCode\":404}",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "operator",
+      "kind": "wrong-method",
+      "method": "PUT",
+      "path": "/api/v1/public/status",
+      "status": 404,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": {
+        "message": "Route PUT:/api/v1/public/status not found",
+        "error": "Not Found",
+        "statusCode": 404
+      },
+      "rawBody": "{\"message\":\"Route PUT:/api/v1/public/status not found\",\"error\":\"Not Found\",\"statusCode\":404}",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "operator",
+      "kind": "canonical",
+      "method": "GET",
+      "path": "/api/v1/public/layout",
+      "status": 200,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": {
+        "tree": {
+          "id": "root",
+          "type": "page",
+          "children": [
+            {
+              "id": "monitor-1",
+              "type": "monitor",
+              "monitorId": 1,
+              "showUptimeBar": false,
+              "grid": {
+                "x": 0,
+                "y": 0,
+                "w": 12,
+                "h": 2
+              }
+            },
+            {
+              "id": "incidents",
+              "type": "incidents",
+              "filter": "all",
+              "limit": 5,
+              "grid": {
+                "x": 0,
+                "y": 2,
+                "w": 12,
+                "h": 4
+              }
+            },
+            {
+              "id": "maintenance",
+              "type": "maintenance",
+              "filter": "all",
+              "limit": 5,
+              "grid": {
+                "x": 0,
+                "y": 6,
+                "w": 12,
+                "h": 4
+              }
+            }
+          ]
+        },
+        "branding": {
+          "id": 1,
+          "siteName": "My Status Page",
+          "logoUrl": null,
+          "faviconUrl": null,
+          "primaryColor": "#000000",
+          "accentColor": "#497cff",
+          "customCss": null,
+          "updatedAt": "<time>",
+          "backgroundColor": "#faf8ff",
+          "cardBackground": "#f2f3ff",
+          "cardBorderColor": "#c6c6cd",
+          "textColor": "#131b2e",
+          "textMutedColor": "#505f76",
+          "statusUpColor": "#22c55e",
+          "statusDownColor": "#ba1a1a",
+          "statusDegradedColor": "#eab308",
+          "enabled": 0,
+          "logoType": "image",
+          "logoText": null,
+          "elevatedBackground": "#e2e7ff",
+          "chartBackground": "#f2f3ff",
+          "chartGridColor": "#c6c6cd",
+          "logoLightUrl": null,
+          "logoDarkUrl": null,
+          "statusPartialColor": "#f97316",
+          "uptimeThresholdUp": 99.9,
+          "uptimeThresholdDegraded": 99,
+          "uptimeThresholdPartial": 95,
+          "showHero": 1,
+          "showFooter": 1,
+          "showProjectLink": 1
+        }
+      },
+      "rawBody": "{\"tree\":{\"id\":\"root\",\"type\":\"page\",\"children\":[{\"id\":\"monitor-1\",\"type\":\"monitor\",\"monitorId\":1,\"showUptimeBar\":false,\"grid\":{\"x\":0,\"y\":0,\"w\":12,\"h\":2}},{\"id\":\"incidents\",\"type\":\"incidents\",\"filter\":\"all\",\"limit\":5,\"grid\":{\"x\":0,\"y\":2,\"w\":12,\"h\":4}},{\"id\":\"maintenance\",\"type\":\"maintenance\",\"filter\":\"all\",\"limit\":5,\"grid\":{\"x\":0,\"y\":6,\"w\":12,\"h\":4}}]},\"branding\":{\"id\":1,\"siteName\":\"My Status Page\",\"logoUrl\":null,\"faviconUrl\":null,\"primaryColor\":\"#000000\",\"accentColor\":\"#497cff\",\"customCss\":null,\"updatedAt\":\"<time>\",\"backgroundColor\":\"#faf8ff\",\"cardBackground\":\"#f2f3ff\",\"cardBorderColor\":\"#c6c6cd\",\"textColor\":\"#131b2e\",\"textMutedColor\":\"#505f76\",\"statusUpColor\":\"#22c55e\",\"statusDownColor\":\"#ba1a1a\",\"statusDegradedColor\":\"#eab308\",\"enabled\":0,\"logoType\":\"image\",\"logoText\":null,\"elevatedBackground\":\"#e2e7ff\",\"chartBackground\":\"#f2f3ff\",\"chartGridColor\":\"#c6c6cd\",\"logoLightUrl\":null,\"logoDarkUrl\":null,\"statusPartialColor\":\"#f97316\",\"uptimeThresholdUp\":99.9,\"uptimeThresholdDegraded\":99,\"uptimeThresholdPartial\":95,\"showHero\":1,\"showFooter\":1,\"showProjectLink\":1}}",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "operator",
+      "kind": "slash",
+      "method": "GET",
+      "path": "/api/v1/public/layout/",
+      "status": 404,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": {
+        "message": "Route GET:/api/v1/public/layout/ not found",
+        "error": "Not Found",
+        "statusCode": 404
+      },
+      "rawBody": "{\"message\":\"Route GET:/api/v1/public/layout/ not found\",\"error\":\"Not Found\",\"statusCode\":404}",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "operator",
+      "kind": "wrong-method",
+      "method": "PUT",
+      "path": "/api/v1/public/layout",
+      "status": 404,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": {
+        "message": "Route PUT:/api/v1/public/layout not found",
+        "error": "Not Found",
+        "statusCode": 404
+      },
+      "rawBody": "{\"message\":\"Route PUT:/api/v1/public/layout not found\",\"error\":\"Not Found\",\"statusCode\":404}",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "operator",
+      "kind": "canonical",
+      "method": "GET",
+      "path": "/api/v1/public/incidents?limit=1",
+      "status": 200,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": [
+        {
+          "id": 4,
+          "title": "Compatibility no updates",
+          "status": "investigating",
+          "impact": "minor",
+          "startedAt": "<time>",
+          "resolvedAt": null,
+          "createdAt": "<time>",
+          "updatedAt": "<time>",
+          "draft": false,
+          "autoMonitorId": null,
+          "titleTranslations": {},
+          "updates": [],
+          "monitorIds": [
+            1
+          ]
+        }
+      ],
+      "rawBody": "[{\"id\":4,\"title\":\"Compatibility no updates\",\"status\":\"investigating\",\"impact\":\"minor\",\"startedAt\":\"<time>\",\"resolvedAt\":null,\"createdAt\":\"<time>\",\"updatedAt\":\"<time>\",\"draft\":false,\"autoMonitorId\":null,\"titleTranslations\":{},\"updates\":[],\"monitorIds\":[1]}]",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "operator",
+      "kind": "slash",
+      "method": "GET",
+      "path": "/api/v1/public/incidents/?limit=1",
+      "status": 400,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": {
+        "error": "Invalid incident id"
+      },
+      "rawBody": "{\"error\":\"Invalid incident id\"}",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "operator",
+      "kind": "wrong-method",
+      "method": "PUT",
+      "path": "/api/v1/public/incidents?limit=1",
+      "status": 404,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": {
+        "message": "Route PUT:/api/v1/public/incidents?limit=1 not found",
+        "error": "Not Found",
+        "statusCode": 404
+      },
+      "rawBody": "{\"message\":\"Route PUT:/api/v1/public/incidents?limit=1 not found\",\"error\":\"Not Found\",\"statusCode\":404}",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "operator",
+      "kind": "canonical",
+      "method": "GET",
+      "path": "/api/v1/public/incidents?limit=20",
+      "status": 200,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": [
+        {
+          "id": 4,
+          "title": "Compatibility no updates",
+          "status": "investigating",
+          "impact": "minor",
+          "startedAt": "<time>",
+          "resolvedAt": null,
+          "createdAt": "<time>",
+          "updatedAt": "<time>",
+          "draft": false,
+          "autoMonitorId": null,
+          "titleTranslations": {},
+          "updates": [],
+          "monitorIds": [
+            1
+          ]
+        },
+        {
+          "id": 3,
+          "title": "Compatibility no links",
+          "status": "investigating",
+          "impact": "minor",
+          "startedAt": "<time>",
+          "resolvedAt": null,
+          "createdAt": "<time>",
+          "updatedAt": "<time>",
+          "draft": false,
+          "autoMonitorId": null,
+          "titleTranslations": {},
+          "updates": [],
+          "monitorIds": []
+        },
+        {
+          "id": 1,
+          "title": "Compatibility published",
+          "status": "investigating",
+          "impact": "minor",
+          "startedAt": "<time>",
+          "resolvedAt": null,
+          "createdAt": "<time>",
+          "updatedAt": "<time>",
+          "draft": false,
+          "autoMonitorId": null,
+          "titleTranslations": {},
+          "updates": [
+            {
+              "id": 1,
+              "incidentId": 1,
+              "body": "Investigating",
+              "status": "investigating",
+              "postedAt": "<time>",
+              "bodyTranslations": {}
+            }
+          ],
+          "monitorIds": [
+            1
+          ]
+        }
+      ],
+      "rawBody": "[{\"id\":4,\"title\":\"Compatibility no updates\",\"status\":\"investigating\",\"impact\":\"minor\",\"startedAt\":\"<time>\",\"resolvedAt\":null,\"createdAt\":\"<time>\",\"updatedAt\":\"<time>\",\"draft\":false,\"autoMonitorId\":null,\"titleTranslations\":{},\"updates\":[],\"monitorIds\":[1]},{\"id\":3,\"title\":\"Compatibility no links\",\"status\":\"investigating\",\"impact\":\"minor\",\"startedAt\":\"<time>\",\"resolvedAt\":null,\"createdAt\":\"<time>\",\"updatedAt\":\"<time>\",\"draft\":false,\"autoMonitorId\":null,\"titleTranslations\":{},\"updates\":[],\"monitorIds\":[]},{\"id\":1,\"title\":\"Compatibility published\",\"status\":\"investigating\",\"impact\":\"minor\",\"startedAt\":\"<time>\",\"resolvedAt\":null,\"createdAt\":\"<time>\",\"updatedAt\":\"<time>\",\"draft\":false,\"autoMonitorId\":null,\"titleTranslations\":{},\"updates\":[{\"id\":1,\"incidentId\":1,\"body\":\"Investigating\",\"status\":\"investigating\",\"postedAt\":\"<time>\",\"bodyTranslations\":{}}],\"monitorIds\":[1]}]",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "operator",
+      "kind": "slash",
+      "method": "GET",
+      "path": "/api/v1/public/incidents/?limit=20",
+      "status": 400,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": {
+        "error": "Invalid incident id"
+      },
+      "rawBody": "{\"error\":\"Invalid incident id\"}",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "operator",
+      "kind": "wrong-method",
+      "method": "PUT",
+      "path": "/api/v1/public/incidents?limit=20",
+      "status": 404,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": {
+        "message": "Route PUT:/api/v1/public/incidents?limit=20 not found",
+        "error": "Not Found",
+        "statusCode": 404
+      },
+      "rawBody": "{\"message\":\"Route PUT:/api/v1/public/incidents?limit=20 not found\",\"error\":\"Not Found\",\"statusCode\":404}",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "operator",
+      "kind": "canonical",
+      "method": "GET",
+      "path": "/api/v1/public/access",
+      "status": 200,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": {
+        "private": true,
+        "signedIn": true,
+        "email": "<redacted>",
+        "role": "operator",
+        "passwordChangeRequired": "<redacted>",
+        "branding": {
+          "id": 1,
+          "siteName": "My Status Page",
+          "logoUrl": null,
+          "faviconUrl": null,
+          "primaryColor": "#000000",
+          "accentColor": "#497cff",
+          "customCss": null,
+          "updatedAt": "<time>",
+          "backgroundColor": "#faf8ff",
+          "cardBackground": "#f2f3ff",
+          "cardBorderColor": "#c6c6cd",
+          "textColor": "#131b2e",
+          "textMutedColor": "#505f76",
+          "statusUpColor": "#22c55e",
+          "statusDownColor": "#ba1a1a",
+          "statusDegradedColor": "#eab308",
+          "enabled": 0,
+          "logoType": "image",
+          "logoText": null,
+          "elevatedBackground": "#e2e7ff",
+          "chartBackground": "#f2f3ff",
+          "chartGridColor": "#c6c6cd",
+          "logoLightUrl": null,
+          "logoDarkUrl": null,
+          "statusPartialColor": "#f97316",
+          "uptimeThresholdUp": 99.9,
+          "uptimeThresholdDegraded": 99,
+          "uptimeThresholdPartial": 95,
+          "showHero": 1,
+          "showFooter": 1,
+          "showProjectLink": 1
+        }
+      },
+      "rawBody": "{\"private\":true,\"signedIn\":true,\"email\":\"<redacted>\",\"role\":\"operator\",\"passwordChangeRequired\":\"<redacted>\",\"branding\":{\"id\":1,\"siteName\":\"My Status Page\",\"logoUrl\":null,\"faviconUrl\":null,\"primaryColor\":\"#000000\",\"accentColor\":\"#497cff\",\"customCss\":null,\"updatedAt\":\"<time>\",\"backgroundColor\":\"#faf8ff\",\"cardBackground\":\"#f2f3ff\",\"cardBorderColor\":\"#c6c6cd\",\"textColor\":\"#131b2e\",\"textMutedColor\":\"#505f76\",\"statusUpColor\":\"#22c55e\",\"statusDownColor\":\"#ba1a1a\",\"statusDegradedColor\":\"#eab308\",\"enabled\":0,\"logoType\":\"image\",\"logoText\":null,\"elevatedBackground\":\"#e2e7ff\",\"chartBackground\":\"#f2f3ff\",\"chartGridColor\":\"#c6c6cd\",\"logoLightUrl\":null,\"logoDarkUrl\":null,\"statusPartialColor\":\"#f97316\",\"uptimeThresholdUp\":99.9,\"uptimeThresholdDegraded\":99,\"uptimeThresholdPartial\":95,\"showHero\":1,\"showFooter\":1,\"showProjectLink\":1}}",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "operator",
+      "kind": "slash",
+      "method": "GET",
+      "path": "/api/v1/public/access/",
+      "status": 404,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": {
+        "message": "Route GET:/api/v1/public/access/ not found",
+        "error": "Not Found",
+        "statusCode": 404
+      },
+      "rawBody": "{\"message\":\"Route GET:/api/v1/public/access/ not found\",\"error\":\"Not Found\",\"statusCode\":404}",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "operator",
+      "kind": "wrong-method",
+      "method": "PUT",
+      "path": "/api/v1/public/access",
+      "status": 404,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": {
+        "message": "Route PUT:/api/v1/public/access not found",
+        "error": "Not Found",
+        "statusCode": 404
+      },
+      "rawBody": "{\"message\":\"Route PUT:/api/v1/public/access not found\",\"error\":\"Not Found\",\"statusCode\":404}",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "operator",
+      "kind": "canonical",
+      "method": "GET",
+      "path": "/api/v1/public/locales",
+      "status": 200,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": [
+        {
+          "code": "en",
+          "name": "English",
+          "isDefault": 1
+        }
+      ],
+      "rawBody": "[{\"code\":\"en\",\"name\":\"English\",\"isDefault\":1}]",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "operator",
+      "kind": "slash",
+      "method": "GET",
+      "path": "/api/v1/public/locales/",
+      "status": 200,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": [
+        {
+          "code": "en",
+          "name": "English",
+          "isDefault": 1
+        }
+      ],
+      "rawBody": "[{\"code\":\"en\",\"name\":\"English\",\"isDefault\":1}]",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "operator",
+      "kind": "wrong-method",
+      "method": "PUT",
+      "path": "/api/v1/public/locales",
+      "status": 404,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": {
+        "message": "Route PUT:/api/v1/public/locales not found",
+        "error": "Not Found",
+        "statusCode": 404
+      },
+      "rawBody": "{\"message\":\"Route PUT:/api/v1/public/locales not found\",\"error\":\"Not Found\",\"statusCode\":404}",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "operator",
+      "kind": "canonical",
+      "method": "GET",
+      "path": "/api/v1/public/locales/en",
+      "status": 200,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": {
+        "code": "en",
+        "name": "English",
+        "translations": {}
+      },
+      "rawBody": "{\"code\":\"en\",\"name\":\"English\",\"translations\":{}}",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "operator",
+      "kind": "slash",
+      "method": "GET",
+      "path": "/api/v1/public/locales/en/",
+      "status": 404,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": {
+        "message": "Route GET:/api/v1/public/locales/en/ not found",
+        "error": "Not Found",
+        "statusCode": 404
+      },
+      "rawBody": "{\"message\":\"Route GET:/api/v1/public/locales/en/ not found\",\"error\":\"Not Found\",\"statusCode\":404}",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "operator",
+      "kind": "wrong-method",
+      "method": "PUT",
+      "path": "/api/v1/public/locales/en",
+      "status": 404,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": {
+        "message": "Route PUT:/api/v1/public/locales/en not found",
+        "error": "Not Found",
+        "statusCode": 404
+      },
+      "rawBody": "{\"message\":\"Route PUT:/api/v1/public/locales/en not found\",\"error\":\"Not Found\",\"statusCode\":404}",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "operator",
+      "kind": "canonical",
+      "method": "GET",
+      "path": "/api/v1/public/subscriptions/options",
+      "status": 200,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": {
+        "methods": [],
+        "events": [
+          "incident.created",
+          "incident.updated",
+          "incident.resolved",
+          "maintenance.scheduled"
+        ],
+        "allowComponentScope": true,
+        "components": [
+          {
+            "id": 1,
+            "name": "Compatibility public"
+          }
+        ],
+        "tags": [],
+        "baseUrl": "<origin>"
+      },
+      "rawBody": "{\"methods\":[],\"events\":[\"incident.created\",\"incident.updated\",\"incident.resolved\",\"maintenance.scheduled\"],\"allowComponentScope\":true,\"components\":[{\"id\":1,\"name\":\"Compatibility public\"}],\"tags\":[],\"baseUrl\":\"<origin>\"}",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "operator",
+      "kind": "slash",
+      "method": "GET",
+      "path": "/api/v1/public/subscriptions/options/",
+      "status": 404,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": {
+        "message": "Route GET:/api/v1/public/subscriptions/options/ not found",
+        "error": "Not Found",
+        "statusCode": 404
+      },
+      "rawBody": "{\"message\":\"Route GET:/api/v1/public/subscriptions/options/ not found\",\"error\":\"Not Found\",\"statusCode\":404}",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "operator",
+      "kind": "wrong-method",
+      "method": "PUT",
+      "path": "/api/v1/public/subscriptions/options",
+      "status": 404,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": {
+        "message": "Route PUT:/api/v1/public/subscriptions/options not found",
+        "error": "Not Found",
+        "statusCode": 404
+      },
+      "rawBody": "{\"message\":\"Route PUT:/api/v1/public/subscriptions/options not found\",\"error\":\"Not Found\",\"statusCode\":404}",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "operator",
+      "kind": "canonical",
+      "method": "GET",
+      "path": "/api/v1/admin/incident-templates",
+      "status": 200,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": [
+        {
+          "id": 1,
+          "name": "Default",
+          "title": "{{monitor}} is unavailable",
+          "body": "We detected that {{monitor}} has been unavailable for {{duration}}. We are investigating.",
+          "resolvedBody": "{{monitor}} is available again. The outage lasted {{duration}}.",
+          "impact": "major",
+          "isDefault": true,
+          "createdAt": "<time>",
+          "updatedAt": "<time>",
+          "translations": {}
+        }
+      ],
+      "rawBody": "[{\"id\":1,\"name\":\"Default\",\"title\":\"{{monitor}} is unavailable\",\"body\":\"We detected that {{monitor}} has been unavailable for {{duration}}. We are investigating.\",\"resolvedBody\":\"{{monitor}} is available again. The outage lasted {{duration}}.\",\"impact\":\"major\",\"isDefault\":true,\"createdAt\":\"<time>\",\"updatedAt\":\"<time>\",\"translations\":{}}]",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "operator",
+      "kind": "slash",
+      "method": "GET",
+      "path": "/api/v1/admin/incident-templates/",
+      "status": 200,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": [
+        {
+          "id": 1,
+          "name": "Default",
+          "title": "{{monitor}} is unavailable",
+          "body": "We detected that {{monitor}} has been unavailable for {{duration}}. We are investigating.",
+          "resolvedBody": "{{monitor}} is available again. The outage lasted {{duration}}.",
+          "impact": "major",
+          "isDefault": true,
+          "createdAt": "<time>",
+          "updatedAt": "<time>",
+          "translations": {}
+        }
+      ],
+      "rawBody": "[{\"id\":1,\"name\":\"Default\",\"title\":\"{{monitor}} is unavailable\",\"body\":\"We detected that {{monitor}} has been unavailable for {{duration}}. We are investigating.\",\"resolvedBody\":\"{{monitor}} is available again. The outage lasted {{duration}}.\",\"impact\":\"major\",\"isDefault\":true,\"createdAt\":\"<time>\",\"updatedAt\":\"<time>\",\"translations\":{}}]",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "operator",
+      "kind": "wrong-method",
+      "method": "PUT",
+      "path": "/api/v1/admin/incident-templates",
+      "status": 404,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": {
+        "message": "Route PUT:/api/v1/admin/incident-templates not found",
+        "error": "Not Found",
+        "statusCode": 404
+      },
+      "rawBody": "{\"message\":\"Route PUT:/api/v1/admin/incident-templates not found\",\"error\":\"Not Found\",\"statusCode\":404}",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "operator",
+      "kind": "canonical",
+      "method": "GET",
+      "path": "/api/v1/admin/subscribers/settings",
+      "status": 200,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": {
+        "enabled": false,
+        "allowEmail": "<redacted>",
+        "allowWebhook": false,
+        "allowedEvents": [
+          "incident.created",
+          "incident.updated",
+          "incident.resolved",
+          "maintenance.scheduled"
+        ],
+        "allowComponentScope": true,
+        "rssEnabled": true,
+        "allowSlack": true,
+        "apiEnabled": true,
+        "updatedAt": "<time>",
+        "smtpConfigured": false,
+        "publicUrl": "<origin>",
+        "statusPagePrivate": true,
+        "methods": {
+          "email": {
+            "enabled": true,
+            "available": false,
+            "problems": [
+              "disabled",
+              "smtp"
+            ]
+          },
+          "webhook": {
+            "enabled": false,
+            "available": false,
+            "problems": []
+          },
+          "slack": {
+            "enabled": true,
+            "available": false,
+            "problems": [
+              "disabled",
+              "private"
+            ]
+          },
+          "rss": {
+            "enabled": true,
+            "available": false,
+            "problems": [
+              "disabled",
+              "private"
+            ]
+          },
+          "api": {
+            "enabled": true,
+            "available": false,
+            "problems": [
+              "disabled",
+              "private"
+            ]
+          }
+        }
+      },
+      "rawBody": "{\"enabled\":false,\"allowEmail\":\"<redacted>\",\"allowWebhook\":false,\"allowedEvents\":[\"incident.created\",\"incident.updated\",\"incident.resolved\",\"maintenance.scheduled\"],\"allowComponentScope\":true,\"rssEnabled\":true,\"allowSlack\":true,\"apiEnabled\":true,\"updatedAt\":\"<time>\",\"smtpConfigured\":false,\"publicUrl\":\"<origin>\",\"statusPagePrivate\":true,\"methods\":{\"email\":{\"enabled\":true,\"available\":false,\"problems\":[\"disabled\",\"smtp\"]},\"webhook\":{\"enabled\":false,\"available\":false,\"problems\":[]},\"slack\":{\"enabled\":true,\"available\":false,\"problems\":[\"disabled\",\"private\"]},\"rss\":{\"enabled\":true,\"available\":false,\"problems\":[\"disabled\",\"private\"]},\"api\":{\"enabled\":true,\"available\":false,\"problems\":[\"disabled\",\"private\"]}}}",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "operator",
+      "kind": "slash",
+      "method": "GET",
+      "path": "/api/v1/admin/subscribers/settings/",
+      "status": 404,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": {
+        "message": "Route GET:/api/v1/admin/subscribers/settings/ not found",
+        "error": "Not Found",
+        "statusCode": 404
+      },
+      "rawBody": "{\"message\":\"Route GET:/api/v1/admin/subscribers/settings/ not found\",\"error\":\"Not Found\",\"statusCode\":404}",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "operator",
+      "kind": "wrong-method",
+      "method": "PUT",
+      "path": "/api/v1/admin/subscribers/settings",
+      "status": 200,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": {
+        "enabled": false,
+        "allowEmail": "<redacted>",
+        "allowWebhook": false,
+        "allowedEvents": [
+          "incident.created",
+          "incident.updated",
+          "incident.resolved",
+          "maintenance.scheduled"
+        ],
+        "allowComponentScope": true,
+        "rssEnabled": true,
+        "allowSlack": true,
+        "apiEnabled": true,
+        "updatedAt": "<time>",
+        "smtpConfigured": false,
+        "publicUrl": "<origin>",
+        "statusPagePrivate": true,
+        "methods": {
+          "email": {
+            "enabled": true,
+            "available": false,
+            "problems": [
+              "disabled",
+              "smtp"
+            ]
+          },
+          "webhook": {
+            "enabled": false,
+            "available": false,
+            "problems": []
+          },
+          "slack": {
+            "enabled": true,
+            "available": false,
+            "problems": [
+              "disabled",
+              "private"
+            ]
+          },
+          "rss": {
+            "enabled": true,
+            "available": false,
+            "problems": [
+              "disabled",
+              "private"
+            ]
+          },
+          "api": {
+            "enabled": true,
+            "available": false,
+            "problems": [
+              "disabled",
+              "private"
+            ]
+          }
+        }
+      },
+      "rawBody": "{\"enabled\":false,\"allowEmail\":\"<redacted>\",\"allowWebhook\":false,\"allowedEvents\":[\"incident.created\",\"incident.updated\",\"incident.resolved\",\"maintenance.scheduled\"],\"allowComponentScope\":true,\"rssEnabled\":true,\"allowSlack\":true,\"apiEnabled\":true,\"updatedAt\":\"<time>\",\"smtpConfigured\":false,\"publicUrl\":\"<origin>\",\"statusPagePrivate\":true,\"methods\":{\"email\":{\"enabled\":true,\"available\":false,\"problems\":[\"disabled\",\"smtp\"]},\"webhook\":{\"enabled\":false,\"available\":false,\"problems\":[]},\"slack\":{\"enabled\":true,\"available\":false,\"problems\":[\"disabled\",\"private\"]},\"rss\":{\"enabled\":true,\"available\":false,\"problems\":[\"disabled\",\"private\"]},\"api\":{\"enabled\":true,\"available\":false,\"problems\":[\"disabled\",\"private\"]}}}",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "operator",
+      "kind": "canonical",
+      "method": "GET",
+      "path": "/api/v1/auth/session",
+      "status": 200,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": {
+        "userId": 2,
+        "email": "<redacted>",
+        "role": "operator",
+        "mustChangePassword": "<redacted>",
+        "twoFactorEnabled": false,
+        "authMethod": "password"
+      },
+      "rawBody": "{\"userId\":2,\"email\":\"<redacted>\",\"role\":\"operator\",\"mustChangePassword\":\"<redacted>\",\"twoFactorEnabled\":false,\"authMethod\":\"password\"}",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "operator",
+      "kind": "slash",
+      "method": "GET",
+      "path": "/api/v1/auth/session/",
+      "status": 404,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": {
+        "message": "Route GET:/api/v1/auth/session/ not found",
+        "error": "Not Found",
+        "statusCode": 404
+      },
+      "rawBody": "{\"message\":\"Route GET:/api/v1/auth/session/ not found\",\"error\":\"Not Found\",\"statusCode\":404}",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "operator",
+      "kind": "wrong-method",
+      "method": "PUT",
+      "path": "/api/v1/auth/session",
+      "status": 404,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": {
+        "message": "Route PUT:/api/v1/auth/session not found",
+        "error": "Not Found",
+        "statusCode": 404
+      },
+      "rawBody": "{\"message\":\"Route PUT:/api/v1/auth/session not found\",\"error\":\"Not Found\",\"statusCode\":404}",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "operator",
+      "kind": "canonical",
+      "method": "GET",
+      "path": "/api/v1/setup/status",
+      "status": 200,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": {
+        "needsSetup": false
+      },
+      "rawBody": "{\"needsSetup\":false}",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "operator",
+      "kind": "slash",
+      "method": "GET",
+      "path": "/api/v1/setup/status/",
+      "status": 404,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": {
+        "message": "Route GET:/api/v1/setup/status/ not found",
+        "error": "Not Found",
+        "statusCode": 404
+      },
+      "rawBody": "{\"message\":\"Route GET:/api/v1/setup/status/ not found\",\"error\":\"Not Found\",\"statusCode\":404}",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "operator",
+      "kind": "wrong-method",
+      "method": "PUT",
+      "path": "/api/v1/setup/status",
+      "status": 404,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": {
+        "message": "Route PUT:/api/v1/setup/status not found",
+        "error": "Not Found",
+        "statusCode": 404
+      },
+      "rawBody": "{\"message\":\"Route PUT:/api/v1/setup/status not found\",\"error\":\"Not Found\",\"statusCode\":404}",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "operator",
+      "kind": "canonical",
+      "method": "GET",
+      "path": "/api/v1/public/incidents/1",
+      "status": 200,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": {
+        "id": 1,
+        "title": "Compatibility published",
+        "status": "investigating",
+        "impact": "minor",
+        "startedAt": "<time>",
+        "resolvedAt": null,
+        "createdAt": "<time>",
+        "updatedAt": "<time>",
+        "draft": false,
+        "autoMonitorId": null,
+        "titleTranslations": {},
+        "updates": [
+          {
+            "id": 1,
+            "incidentId": 1,
+            "body": "Investigating",
+            "status": "investigating",
+            "postedAt": "<time>",
+            "bodyTranslations": {}
+          }
+        ],
+        "monitorIds": [
+          1
+        ]
+      },
+      "rawBody": "{\"id\":1,\"title\":\"Compatibility published\",\"status\":\"investigating\",\"impact\":\"minor\",\"startedAt\":\"<time>\",\"resolvedAt\":null,\"createdAt\":\"<time>\",\"updatedAt\":\"<time>\",\"draft\":false,\"autoMonitorId\":null,\"titleTranslations\":{},\"updates\":[{\"id\":1,\"incidentId\":1,\"body\":\"Investigating\",\"status\":\"investigating\",\"postedAt\":\"<time>\",\"bodyTranslations\":{}}],\"monitorIds\":[1]}",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "operator",
+      "kind": "slash",
+      "method": "GET",
+      "path": "/api/v1/public/incidents/1/",
+      "status": 404,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": {
+        "message": "Route GET:/api/v1/public/incidents/1/ not found",
+        "error": "Not Found",
+        "statusCode": 404
+      },
+      "rawBody": "{\"message\":\"Route GET:/api/v1/public/incidents/1/ not found\",\"error\":\"Not Found\",\"statusCode\":404}",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "operator",
+      "kind": "wrong-method",
+      "method": "PUT",
+      "path": "/api/v1/public/incidents/1",
+      "status": 404,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": {
+        "message": "Route PUT:/api/v1/public/incidents/1 not found",
+        "error": "Not Found",
+        "statusCode": 404
+      },
+      "rawBody": "{\"message\":\"Route PUT:/api/v1/public/incidents/1 not found\",\"error\":\"Not Found\",\"statusCode\":404}",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "operator",
+      "kind": "canonical",
+      "method": "GET",
+      "path": "/api/v1/public/maintenances",
+      "status": 200,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": [
+        {
+          "id": 1,
+          "name": "Compatibility past",
+          "description": null,
+          "startsAt": "<time>",
+          "endsAt": "<time>",
+          "monitorIds": [],
+          "state": "past"
+        }
+      ],
+      "rawBody": "[{\"id\":1,\"name\":\"Compatibility past\",\"description\":null,\"startsAt\":\"<time>\",\"endsAt\":\"<time>\",\"monitorIds\":[],\"state\":\"past\"}]",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "operator",
+      "kind": "slash",
+      "method": "GET",
+      "path": "/api/v1/public/maintenances/",
+      "status": 404,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": {
+        "message": "Route GET:/api/v1/public/maintenances/ not found",
+        "error": "Not Found",
+        "statusCode": 404
+      },
+      "rawBody": "{\"message\":\"Route GET:/api/v1/public/maintenances/ not found\",\"error\":\"Not Found\",\"statusCode\":404}",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "operator",
+      "kind": "wrong-method",
+      "method": "PUT",
+      "path": "/api/v1/public/maintenances",
+      "status": 404,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": {
+        "message": "Route PUT:/api/v1/public/maintenances not found",
+        "error": "Not Found",
+        "statusCode": 404
+      },
+      "rawBody": "{\"message\":\"Route PUT:/api/v1/public/maintenances not found\",\"error\":\"Not Found\",\"statusCode\":404}",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "operator",
+      "kind": "canonical",
+      "method": "GET",
+      "path": "/api/v1/admin/monitors",
+      "status": 200,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": [
+        {
+          "id": 1,
+          "name": "Compatibility public",
+          "type": "webhook",
+          "intervalSecs": 3600,
+          "timeoutMs": 10000,
+          "config": {},
+          "currentStatus": "pending",
+          "lastCheckedAt": null,
+          "createdAt": "<time>",
+          "updatedAt": "<time>",
+          "retries": 1,
+          "webhookToken": "<redacted>",
+          "tags": [],
+          "failureThreshold": 1,
+          "recoveryThreshold": 1,
+          "alertConfirmedStatus": "pending",
+          "alertPendingStatus": null,
+          "alertPendingCount": 0,
+          "certExpiresAt": null,
+          "certCheckedAt": null,
+          "certWarnedDays": null,
+          "key": "<generated>",
+          "autoIncidentMinutes": null,
+          "autoIncidentMode": "draft",
+          "autoIncidentTemplateId": null,
+          "failingSince": null,
+          "autoCreatedByTokenId": null,
+          "latencyAlertFactor": null,
+          "latencyAlertWindowMinutes": 30,
+          "latencyAlertMinDeltaMs": 200,
+          "latencyAlertSustain": 3,
+          "latencyBaselineP95": null,
+          "latencyBaselineAt": null,
+          "latencyAlertSince": null,
+          "latencyAlertCount": 0,
+          "group": null,
+          "activity": {
+            "maintenance": false,
+            "windows": [],
+            "incident": "minor"
+          },
+          "health": {
+            "uptime24h": null,
+            "avgResponseMs": null,
+            "responseTrend": [
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null
+            ],
+            "failureRunSince": null,
+            "latencyRatio": null
+          }
+        },
+        {
+          "id": 2,
+          "name": "Compatibility internal",
+          "type": "webhook",
+          "intervalSecs": 3600,
+          "timeoutMs": 10000,
+          "config": {},
+          "currentStatus": "pending",
+          "lastCheckedAt": null,
+          "createdAt": "<time>",
+          "updatedAt": "<time>",
+          "retries": 1,
+          "webhookToken": "<redacted>",
+          "tags": [],
+          "failureThreshold": 1,
+          "recoveryThreshold": 1,
+          "alertConfirmedStatus": "pending",
+          "alertPendingStatus": null,
+          "alertPendingCount": 0,
+          "certExpiresAt": null,
+          "certCheckedAt": null,
+          "certWarnedDays": null,
+          "key": "<generated>",
+          "autoIncidentMinutes": null,
+          "autoIncidentMode": "draft",
+          "autoIncidentTemplateId": null,
+          "failingSince": null,
+          "autoCreatedByTokenId": null,
+          "latencyAlertFactor": null,
+          "latencyAlertWindowMinutes": 30,
+          "latencyAlertMinDeltaMs": 200,
+          "latencyAlertSustain": 3,
+          "latencyBaselineP95": null,
+          "latencyBaselineAt": null,
+          "latencyAlertSince": null,
+          "latencyAlertCount": 0,
+          "group": null,
+          "activity": {
+            "maintenance": false,
+            "windows": [],
+            "incident": null
+          },
+          "health": {
+            "uptime24h": null,
+            "avgResponseMs": null,
+            "responseTrend": [
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null
+            ],
+            "failureRunSince": null,
+            "latencyRatio": null
+          }
+        }
+      ],
+      "rawBody": "[{\"id\":1,\"name\":\"Compatibility public\",\"type\":\"webhook\",\"intervalSecs\":3600,\"timeoutMs\":10000,\"config\":{},\"currentStatus\":\"pending\",\"lastCheckedAt\":null,\"createdAt\":\"<time>\",\"updatedAt\":\"<time>\",\"retries\":1,\"webhookToken\":\"<redacted>\",\"tags\":[],\"failureThreshold\":1,\"recoveryThreshold\":1,\"alertConfirmedStatus\":\"pending\",\"alertPendingStatus\":null,\"alertPendingCount\":0,\"certExpiresAt\":null,\"certCheckedAt\":null,\"certWarnedDays\":null,\"key\":\"<generated>\",\"autoIncidentMinutes\":null,\"autoIncidentMode\":\"draft\",\"autoIncidentTemplateId\":null,\"failingSince\":null,\"autoCreatedByTokenId\":null,\"latencyAlertFactor\":null,\"latencyAlertWindowMinutes\":30,\"latencyAlertMinDeltaMs\":200,\"latencyAlertSustain\":3,\"latencyBaselineP95\":null,\"latencyBaselineAt\":null,\"latencyAlertSince\":null,\"latencyAlertCount\":0,\"group\":null,\"activity\":{\"maintenance\":false,\"windows\":[],\"incident\":\"minor\"},\"health\":{\"uptime24h\":null,\"avgResponseMs\":null,\"responseTrend\":[null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null],\"failureRunSince\":null,\"latencyRatio\":null}},{\"id\":2,\"name\":\"Compatibility internal\",\"type\":\"webhook\",\"intervalSecs\":3600,\"timeoutMs\":10000,\"config\":{},\"currentStatus\":\"pending\",\"lastCheckedAt\":null,\"createdAt\":\"<time>\",\"updatedAt\":\"<time>\",\"retries\":1,\"webhookToken\":\"<redacted>\",\"tags\":[],\"failureThreshold\":1,\"recoveryThreshold\":1,\"alertConfirmedStatus\":\"pending\",\"alertPendingStatus\":null,\"alertPendingCount\":0,\"certExpiresAt\":null,\"certCheckedAt\":null,\"certWarnedDays\":null,\"key\":\"<generated>\",\"autoIncidentMinutes\":null,\"autoIncidentMode\":\"draft\",\"autoIncidentTemplateId\":null,\"failingSince\":null,\"autoCreatedByTokenId\":null,\"latencyAlertFactor\":null,\"latencyAlertWindowMinutes\":30,\"latencyAlertMinDeltaMs\":200,\"latencyAlertSustain\":3,\"latencyBaselineP95\":null,\"latencyBaselineAt\":null,\"latencyAlertSince\":null,\"latencyAlertCount\":0,\"group\":null,\"activity\":{\"maintenance\":false,\"windows\":[],\"incident\":null},\"health\":{\"uptime24h\":null,\"avgResponseMs\":null,\"responseTrend\":[null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null],\"failureRunSince\":null,\"latencyRatio\":null}}]",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "operator",
+      "kind": "slash",
+      "method": "GET",
+      "path": "/api/v1/admin/monitors/",
+      "status": 200,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": [
+        {
+          "id": 1,
+          "name": "Compatibility public",
+          "type": "webhook",
+          "intervalSecs": 3600,
+          "timeoutMs": 10000,
+          "config": {},
+          "currentStatus": "pending",
+          "lastCheckedAt": null,
+          "createdAt": "<time>",
+          "updatedAt": "<time>",
+          "retries": 1,
+          "webhookToken": "<redacted>",
+          "tags": [],
+          "failureThreshold": 1,
+          "recoveryThreshold": 1,
+          "alertConfirmedStatus": "pending",
+          "alertPendingStatus": null,
+          "alertPendingCount": 0,
+          "certExpiresAt": null,
+          "certCheckedAt": null,
+          "certWarnedDays": null,
+          "key": "<generated>",
+          "autoIncidentMinutes": null,
+          "autoIncidentMode": "draft",
+          "autoIncidentTemplateId": null,
+          "failingSince": null,
+          "autoCreatedByTokenId": null,
+          "latencyAlertFactor": null,
+          "latencyAlertWindowMinutes": 30,
+          "latencyAlertMinDeltaMs": 200,
+          "latencyAlertSustain": 3,
+          "latencyBaselineP95": null,
+          "latencyBaselineAt": null,
+          "latencyAlertSince": null,
+          "latencyAlertCount": 0,
+          "group": null,
+          "activity": {
+            "maintenance": false,
+            "windows": [],
+            "incident": "minor"
+          },
+          "health": {
+            "uptime24h": null,
+            "avgResponseMs": null,
+            "responseTrend": [
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null
+            ],
+            "failureRunSince": null,
+            "latencyRatio": null
+          }
+        },
+        {
+          "id": 2,
+          "name": "Compatibility internal",
+          "type": "webhook",
+          "intervalSecs": 3600,
+          "timeoutMs": 10000,
+          "config": {},
+          "currentStatus": "pending",
+          "lastCheckedAt": null,
+          "createdAt": "<time>",
+          "updatedAt": "<time>",
+          "retries": 1,
+          "webhookToken": "<redacted>",
+          "tags": [],
+          "failureThreshold": 1,
+          "recoveryThreshold": 1,
+          "alertConfirmedStatus": "pending",
+          "alertPendingStatus": null,
+          "alertPendingCount": 0,
+          "certExpiresAt": null,
+          "certCheckedAt": null,
+          "certWarnedDays": null,
+          "key": "<generated>",
+          "autoIncidentMinutes": null,
+          "autoIncidentMode": "draft",
+          "autoIncidentTemplateId": null,
+          "failingSince": null,
+          "autoCreatedByTokenId": null,
+          "latencyAlertFactor": null,
+          "latencyAlertWindowMinutes": 30,
+          "latencyAlertMinDeltaMs": 200,
+          "latencyAlertSustain": 3,
+          "latencyBaselineP95": null,
+          "latencyBaselineAt": null,
+          "latencyAlertSince": null,
+          "latencyAlertCount": 0,
+          "group": null,
+          "activity": {
+            "maintenance": false,
+            "windows": [],
+            "incident": null
+          },
+          "health": {
+            "uptime24h": null,
+            "avgResponseMs": null,
+            "responseTrend": [
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null
+            ],
+            "failureRunSince": null,
+            "latencyRatio": null
+          }
+        }
+      ],
+      "rawBody": "[{\"id\":1,\"name\":\"Compatibility public\",\"type\":\"webhook\",\"intervalSecs\":3600,\"timeoutMs\":10000,\"config\":{},\"currentStatus\":\"pending\",\"lastCheckedAt\":null,\"createdAt\":\"<time>\",\"updatedAt\":\"<time>\",\"retries\":1,\"webhookToken\":\"<redacted>\",\"tags\":[],\"failureThreshold\":1,\"recoveryThreshold\":1,\"alertConfirmedStatus\":\"pending\",\"alertPendingStatus\":null,\"alertPendingCount\":0,\"certExpiresAt\":null,\"certCheckedAt\":null,\"certWarnedDays\":null,\"key\":\"<generated>\",\"autoIncidentMinutes\":null,\"autoIncidentMode\":\"draft\",\"autoIncidentTemplateId\":null,\"failingSince\":null,\"autoCreatedByTokenId\":null,\"latencyAlertFactor\":null,\"latencyAlertWindowMinutes\":30,\"latencyAlertMinDeltaMs\":200,\"latencyAlertSustain\":3,\"latencyBaselineP95\":null,\"latencyBaselineAt\":null,\"latencyAlertSince\":null,\"latencyAlertCount\":0,\"group\":null,\"activity\":{\"maintenance\":false,\"windows\":[],\"incident\":\"minor\"},\"health\":{\"uptime24h\":null,\"avgResponseMs\":null,\"responseTrend\":[null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null],\"failureRunSince\":null,\"latencyRatio\":null}},{\"id\":2,\"name\":\"Compatibility internal\",\"type\":\"webhook\",\"intervalSecs\":3600,\"timeoutMs\":10000,\"config\":{},\"currentStatus\":\"pending\",\"lastCheckedAt\":null,\"createdAt\":\"<time>\",\"updatedAt\":\"<time>\",\"retries\":1,\"webhookToken\":\"<redacted>\",\"tags\":[],\"failureThreshold\":1,\"recoveryThreshold\":1,\"alertConfirmedStatus\":\"pending\",\"alertPendingStatus\":null,\"alertPendingCount\":0,\"certExpiresAt\":null,\"certCheckedAt\":null,\"certWarnedDays\":null,\"key\":\"<generated>\",\"autoIncidentMinutes\":null,\"autoIncidentMode\":\"draft\",\"autoIncidentTemplateId\":null,\"failingSince\":null,\"autoCreatedByTokenId\":null,\"latencyAlertFactor\":null,\"latencyAlertWindowMinutes\":30,\"latencyAlertMinDeltaMs\":200,\"latencyAlertSustain\":3,\"latencyBaselineP95\":null,\"latencyBaselineAt\":null,\"latencyAlertSince\":null,\"latencyAlertCount\":0,\"group\":null,\"activity\":{\"maintenance\":false,\"windows\":[],\"incident\":null},\"health\":{\"uptime24h\":null,\"avgResponseMs\":null,\"responseTrend\":[null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null],\"failureRunSince\":null,\"latencyRatio\":null}}]",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "operator",
+      "kind": "wrong-method",
+      "method": "PUT",
+      "path": "/api/v1/admin/monitors",
+      "status": 404,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": {
+        "message": "Route PUT:/api/v1/admin/monitors not found",
+        "error": "Not Found",
+        "statusCode": 404
+      },
+      "rawBody": "{\"message\":\"Route PUT:/api/v1/admin/monitors not found\",\"error\":\"Not Found\",\"statusCode\":404}",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "operator",
+      "kind": "canonical",
+      "method": "GET",
+      "path": "/api/v1/admin/incidents",
+      "status": 200,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": [
+        {
+          "id": 4,
+          "title": "Compatibility no updates",
+          "status": "investigating",
+          "impact": "minor",
+          "startedAt": "<time>",
+          "resolvedAt": null,
+          "createdAt": "<time>",
+          "updatedAt": "<time>",
+          "draft": false,
+          "autoMonitorId": null,
+          "titleTranslations": {},
+          "updates": [],
+          "monitorIds": [
+            1
+          ]
+        },
+        {
+          "id": 3,
+          "title": "Compatibility no links",
+          "status": "investigating",
+          "impact": "minor",
+          "startedAt": "<time>",
+          "resolvedAt": null,
+          "createdAt": "<time>",
+          "updatedAt": "<time>",
+          "draft": false,
+          "autoMonitorId": null,
+          "titleTranslations": {},
+          "updates": [],
+          "monitorIds": []
+        },
+        {
+          "id": 2,
+          "title": "Compatibility draft",
+          "status": "investigating",
+          "impact": "minor",
+          "startedAt": "<time>",
+          "resolvedAt": null,
+          "createdAt": "<time>",
+          "updatedAt": "<time>",
+          "draft": true,
+          "autoMonitorId": null,
+          "titleTranslations": {},
+          "updates": [],
+          "monitorIds": []
+        },
+        {
+          "id": 1,
+          "title": "Compatibility published",
+          "status": "investigating",
+          "impact": "minor",
+          "startedAt": "<time>",
+          "resolvedAt": null,
+          "createdAt": "<time>",
+          "updatedAt": "<time>",
+          "draft": false,
+          "autoMonitorId": null,
+          "titleTranslations": {},
+          "updates": [
+            {
+              "id": 1,
+              "incidentId": 1,
+              "body": "Investigating",
+              "status": "investigating",
+              "postedAt": "<time>",
+              "bodyTranslations": {}
+            }
+          ],
+          "monitorIds": [
+            1
+          ]
+        }
+      ],
+      "rawBody": "[{\"id\":4,\"title\":\"Compatibility no updates\",\"status\":\"investigating\",\"impact\":\"minor\",\"startedAt\":\"<time>\",\"resolvedAt\":null,\"createdAt\":\"<time>\",\"updatedAt\":\"<time>\",\"draft\":false,\"autoMonitorId\":null,\"titleTranslations\":{},\"updates\":[],\"monitorIds\":[1]},{\"id\":3,\"title\":\"Compatibility no links\",\"status\":\"investigating\",\"impact\":\"minor\",\"startedAt\":\"<time>\",\"resolvedAt\":null,\"createdAt\":\"<time>\",\"updatedAt\":\"<time>\",\"draft\":false,\"autoMonitorId\":null,\"titleTranslations\":{},\"updates\":[],\"monitorIds\":[]},{\"id\":2,\"title\":\"Compatibility draft\",\"status\":\"investigating\",\"impact\":\"minor\",\"startedAt\":\"<time>\",\"resolvedAt\":null,\"createdAt\":\"<time>\",\"updatedAt\":\"<time>\",\"draft\":true,\"autoMonitorId\":null,\"titleTranslations\":{},\"updates\":[],\"monitorIds\":[]},{\"id\":1,\"title\":\"Compatibility published\",\"status\":\"investigating\",\"impact\":\"minor\",\"startedAt\":\"<time>\",\"resolvedAt\":null,\"createdAt\":\"<time>\",\"updatedAt\":\"<time>\",\"draft\":false,\"autoMonitorId\":null,\"titleTranslations\":{},\"updates\":[{\"id\":1,\"incidentId\":1,\"body\":\"Investigating\",\"status\":\"investigating\",\"postedAt\":\"<time>\",\"bodyTranslations\":{}}],\"monitorIds\":[1]}]",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "operator",
+      "kind": "slash",
+      "method": "GET",
+      "path": "/api/v1/admin/incidents/",
+      "status": 200,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": [
+        {
+          "id": 4,
+          "title": "Compatibility no updates",
+          "status": "investigating",
+          "impact": "minor",
+          "startedAt": "<time>",
+          "resolvedAt": null,
+          "createdAt": "<time>",
+          "updatedAt": "<time>",
+          "draft": false,
+          "autoMonitorId": null,
+          "titleTranslations": {},
+          "updates": [],
+          "monitorIds": [
+            1
+          ]
+        },
+        {
+          "id": 3,
+          "title": "Compatibility no links",
+          "status": "investigating",
+          "impact": "minor",
+          "startedAt": "<time>",
+          "resolvedAt": null,
+          "createdAt": "<time>",
+          "updatedAt": "<time>",
+          "draft": false,
+          "autoMonitorId": null,
+          "titleTranslations": {},
+          "updates": [],
+          "monitorIds": []
+        },
+        {
+          "id": 2,
+          "title": "Compatibility draft",
+          "status": "investigating",
+          "impact": "minor",
+          "startedAt": "<time>",
+          "resolvedAt": null,
+          "createdAt": "<time>",
+          "updatedAt": "<time>",
+          "draft": true,
+          "autoMonitorId": null,
+          "titleTranslations": {},
+          "updates": [],
+          "monitorIds": []
+        },
+        {
+          "id": 1,
+          "title": "Compatibility published",
+          "status": "investigating",
+          "impact": "minor",
+          "startedAt": "<time>",
+          "resolvedAt": null,
+          "createdAt": "<time>",
+          "updatedAt": "<time>",
+          "draft": false,
+          "autoMonitorId": null,
+          "titleTranslations": {},
+          "updates": [
+            {
+              "id": 1,
+              "incidentId": 1,
+              "body": "Investigating",
+              "status": "investigating",
+              "postedAt": "<time>",
+              "bodyTranslations": {}
+            }
+          ],
+          "monitorIds": [
+            1
+          ]
+        }
+      ],
+      "rawBody": "[{\"id\":4,\"title\":\"Compatibility no updates\",\"status\":\"investigating\",\"impact\":\"minor\",\"startedAt\":\"<time>\",\"resolvedAt\":null,\"createdAt\":\"<time>\",\"updatedAt\":\"<time>\",\"draft\":false,\"autoMonitorId\":null,\"titleTranslations\":{},\"updates\":[],\"monitorIds\":[1]},{\"id\":3,\"title\":\"Compatibility no links\",\"status\":\"investigating\",\"impact\":\"minor\",\"startedAt\":\"<time>\",\"resolvedAt\":null,\"createdAt\":\"<time>\",\"updatedAt\":\"<time>\",\"draft\":false,\"autoMonitorId\":null,\"titleTranslations\":{},\"updates\":[],\"monitorIds\":[]},{\"id\":2,\"title\":\"Compatibility draft\",\"status\":\"investigating\",\"impact\":\"minor\",\"startedAt\":\"<time>\",\"resolvedAt\":null,\"createdAt\":\"<time>\",\"updatedAt\":\"<time>\",\"draft\":true,\"autoMonitorId\":null,\"titleTranslations\":{},\"updates\":[],\"monitorIds\":[]},{\"id\":1,\"title\":\"Compatibility published\",\"status\":\"investigating\",\"impact\":\"minor\",\"startedAt\":\"<time>\",\"resolvedAt\":null,\"createdAt\":\"<time>\",\"updatedAt\":\"<time>\",\"draft\":false,\"autoMonitorId\":null,\"titleTranslations\":{},\"updates\":[{\"id\":1,\"incidentId\":1,\"body\":\"Investigating\",\"status\":\"investigating\",\"postedAt\":\"<time>\",\"bodyTranslations\":{}}],\"monitorIds\":[1]}]",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "operator",
+      "kind": "wrong-method",
+      "method": "PUT",
+      "path": "/api/v1/admin/incidents",
+      "status": 404,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": {
+        "message": "Route PUT:/api/v1/admin/incidents not found",
+        "error": "Not Found",
+        "statusCode": 404
+      },
+      "rawBody": "{\"message\":\"Route PUT:/api/v1/admin/incidents not found\",\"error\":\"Not Found\",\"statusCode\":404}",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "operator",
+      "kind": "canonical",
+      "method": "GET",
+      "path": "/api/v1/admin/maintenance",
+      "status": 200,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": [
+        {
+          "id": 1,
+          "name": "Compatibility past",
+          "startsAt": "<time>",
+          "endsAt": "<time>",
+          "description": null,
+          "createdAt": "<time>",
+          "updatedAt": "<time>",
+          "recurrence": "none",
+          "recurrenceDays": [],
+          "timezone": "UTC",
+          "recurrenceUntil": null,
+          "endedEarlyStart": null,
+          "endedEarlyAt": null,
+          "occurrence": {
+            "startsAt": "<time>",
+            "endsAt": "<time>"
+          },
+          "monitorIds": []
+        }
+      ],
+      "rawBody": "[{\"id\":1,\"name\":\"Compatibility past\",\"startsAt\":\"<time>\",\"endsAt\":\"<time>\",\"description\":null,\"createdAt\":\"<time>\",\"updatedAt\":\"<time>\",\"recurrence\":\"none\",\"recurrenceDays\":[],\"timezone\":\"UTC\",\"recurrenceUntil\":null,\"endedEarlyStart\":null,\"endedEarlyAt\":null,\"occurrence\":{\"startsAt\":\"<time>\",\"endsAt\":\"<time>\"},\"monitorIds\":[]}]",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "operator",
+      "kind": "slash",
+      "method": "GET",
+      "path": "/api/v1/admin/maintenance/",
+      "status": 200,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": [
+        {
+          "id": 1,
+          "name": "Compatibility past",
+          "startsAt": "<time>",
+          "endsAt": "<time>",
+          "description": null,
+          "createdAt": "<time>",
+          "updatedAt": "<time>",
+          "recurrence": "none",
+          "recurrenceDays": [],
+          "timezone": "UTC",
+          "recurrenceUntil": null,
+          "endedEarlyStart": null,
+          "endedEarlyAt": null,
+          "occurrence": {
+            "startsAt": "<time>",
+            "endsAt": "<time>"
+          },
+          "monitorIds": []
+        }
+      ],
+      "rawBody": "[{\"id\":1,\"name\":\"Compatibility past\",\"startsAt\":\"<time>\",\"endsAt\":\"<time>\",\"description\":null,\"createdAt\":\"<time>\",\"updatedAt\":\"<time>\",\"recurrence\":\"none\",\"recurrenceDays\":[],\"timezone\":\"UTC\",\"recurrenceUntil\":null,\"endedEarlyStart\":null,\"endedEarlyAt\":null,\"occurrence\":{\"startsAt\":\"<time>\",\"endsAt\":\"<time>\"},\"monitorIds\":[]}]",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "operator",
+      "kind": "wrong-method",
+      "method": "PUT",
+      "path": "/api/v1/admin/maintenance",
+      "status": 404,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": {
+        "message": "Route PUT:/api/v1/admin/maintenance not found",
+        "error": "Not Found",
+        "statusCode": 404
+      },
+      "rawBody": "{\"message\":\"Route PUT:/api/v1/admin/maintenance not found\",\"error\":\"Not Found\",\"statusCode\":404}",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "operator",
+      "kind": "canonical",
+      "method": "GET",
+      "path": "/api/v1/unsupported",
+      "status": 404,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": {
+        "message": "Route GET:/api/v1/unsupported not found",
+        "error": "Not Found",
+        "statusCode": 404
+      },
+      "rawBody": "{\"message\":\"Route GET:/api/v1/unsupported not found\",\"error\":\"Not Found\",\"statusCode\":404}",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "operator",
+      "kind": "slash",
+      "method": "GET",
+      "path": "/api/v1/unsupported/",
+      "status": 404,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": {
+        "message": "Route GET:/api/v1/unsupported/ not found",
+        "error": "Not Found",
+        "statusCode": 404
+      },
+      "rawBody": "{\"message\":\"Route GET:/api/v1/unsupported/ not found\",\"error\":\"Not Found\",\"statusCode\":404}",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "operator",
+      "kind": "wrong-method",
+      "method": "PUT",
+      "path": "/api/v1/unsupported",
+      "status": 404,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": {
+        "message": "Route PUT:/api/v1/unsupported not found",
+        "error": "Not Found",
+        "statusCode": 404
+      },
+      "rawBody": "{\"message\":\"Route PUT:/api/v1/unsupported not found\",\"error\":\"Not Found\",\"statusCode\":404}",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    },
+    {
+      "role": "operator",
+      "kind": "canonical",
+      "method": "POST",
+      "path": "/api/v1/admin/incidents",
+      "status": 200,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": {
+        "id": 5,
+        "title": "Compatibility matrix create",
+        "status": "investigating",
+        "impact": "minor",
+        "startedAt": "<time>",
+        "resolvedAt": null,
+        "createdAt": "<time>",
+        "updatedAt": "<time>",
+        "draft": true,
+        "autoMonitorId": null,
+        "titleTranslations": {},
+        "updates": [],
+        "monitorIds": []
+      },
+      "rawBody": "{\"id\":5,\"title\":\"Compatibility matrix create\",\"status\":\"investigating\",\"impact\":\"minor\",\"startedAt\":\"<time>\",\"resolvedAt\":null,\"createdAt\":\"<time>\",\"updatedAt\":\"<time>\",\"draft\":true,\"autoMonitorId\":null,\"titleTranslations\":{},\"updates\":[],\"monitorIds\":[]}",
+      "auditDelta": 1,
+      "incidentDelta": 1
+    },
+    {
+      "role": "operator",
+      "kind": "slash",
+      "method": "POST",
+      "path": "/api/v1/admin/incidents/",
+      "status": 200,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": {
+        "id": 6,
+        "title": "Compatibility matrix create",
+        "status": "investigating",
+        "impact": "minor",
+        "startedAt": "<time>",
+        "resolvedAt": null,
+        "createdAt": "<time>",
+        "updatedAt": "<time>",
+        "draft": true,
+        "autoMonitorId": null,
+        "titleTranslations": {},
+        "updates": [],
+        "monitorIds": []
+      },
+      "rawBody": "{\"id\":6,\"title\":\"Compatibility matrix create\",\"status\":\"investigating\",\"impact\":\"minor\",\"startedAt\":\"<time>\",\"resolvedAt\":null,\"createdAt\":\"<time>\",\"updatedAt\":\"<time>\",\"draft\":true,\"autoMonitorId\":null,\"titleTranslations\":{},\"updates\":[],\"monitorIds\":[]}",
+      "auditDelta": 1,
+      "incidentDelta": 1
+    },
+    {
+      "role": "operator",
+      "kind": "wrong-method",
+      "method": "GET",
+      "path": "/api/v1/admin/incidents",
+      "status": 200,
+      "location": null,
+      "contentType": "application/json; charset=utf-8",
+      "body": [
+        {
+          "id": 6,
+          "title": "Compatibility matrix create",
+          "status": "investigating",
+          "impact": "minor",
+          "startedAt": "<time>",
+          "resolvedAt": null,
+          "createdAt": "<time>",
+          "updatedAt": "<time>",
+          "draft": true,
+          "autoMonitorId": null,
+          "titleTranslations": {},
+          "updates": [],
+          "monitorIds": []
+        },
+        {
+          "id": 5,
+          "title": "Compatibility matrix create",
+          "status": "investigating",
+          "impact": "minor",
+          "startedAt": "<time>",
+          "resolvedAt": null,
+          "createdAt": "<time>",
+          "updatedAt": "<time>",
+          "draft": true,
+          "autoMonitorId": null,
+          "titleTranslations": {},
+          "updates": [],
+          "monitorIds": []
+        },
+        {
+          "id": 4,
+          "title": "Compatibility no updates",
+          "status": "investigating",
+          "impact": "minor",
+          "startedAt": "<time>",
+          "resolvedAt": null,
+          "createdAt": "<time>",
+          "updatedAt": "<time>",
+          "draft": false,
+          "autoMonitorId": null,
+          "titleTranslations": {},
+          "updates": [],
+          "monitorIds": [
+            1
+          ]
+        },
+        {
+          "id": 3,
+          "title": "Compatibility no links",
+          "status": "investigating",
+          "impact": "minor",
+          "startedAt": "<time>",
+          "resolvedAt": null,
+          "createdAt": "<time>",
+          "updatedAt": "<time>",
+          "draft": false,
+          "autoMonitorId": null,
+          "titleTranslations": {},
+          "updates": [],
+          "monitorIds": []
+        },
+        {
+          "id": 2,
+          "title": "Compatibility draft",
+          "status": "investigating",
+          "impact": "minor",
+          "startedAt": "<time>",
+          "resolvedAt": null,
+          "createdAt": "<time>",
+          "updatedAt": "<time>",
+          "draft": true,
+          "autoMonitorId": null,
+          "titleTranslations": {},
+          "updates": [],
+          "monitorIds": []
+        },
+        {
+          "id": 1,
+          "title": "Compatibility published",
+          "status": "investigating",
+          "impact": "minor",
+          "startedAt": "<time>",
+          "resolvedAt": null,
+          "createdAt": "<time>",
+          "updatedAt": "<time>",
+          "draft": false,
+          "autoMonitorId": null,
+          "titleTranslations": {},
+          "updates": [
+            {
+              "id": 1,
+              "incidentId": 1,
+              "body": "Investigating",
+              "status": "investigating",
+              "postedAt": "<time>",
+              "bodyTranslations": {}
+            }
+          ],
+          "monitorIds": [
+            1
+          ]
+        }
+      ],
+      "rawBody": "[{\"id\":6,\"title\":\"Compatibility matrix create\",\"status\":\"investigating\",\"impact\":\"minor\",\"startedAt\":\"<time>\",\"resolvedAt\":null,\"createdAt\":\"<time>\",\"updatedAt\":\"<time>\",\"draft\":true,\"autoMonitorId\":null,\"titleTranslations\":{},\"updates\":[],\"monitorIds\":[]},{\"id\":5,\"title\":\"Compatibility matrix create\",\"status\":\"investigating\",\"impact\":\"minor\",\"startedAt\":\"<time>\",\"resolvedAt\":null,\"createdAt\":\"<time>\",\"updatedAt\":\"<time>\",\"draft\":true,\"autoMonitorId\":null,\"titleTranslations\":{},\"updates\":[],\"monitorIds\":[]},{\"id\":4,\"title\":\"Compatibility no updates\",\"status\":\"investigating\",\"impact\":\"minor\",\"startedAt\":\"<time>\",\"resolvedAt\":null,\"createdAt\":\"<time>\",\"updatedAt\":\"<time>\",\"draft\":false,\"autoMonitorId\":null,\"titleTranslations\":{},\"updates\":[],\"monitorIds\":[1]},{\"id\":3,\"title\":\"Compatibility no links\",\"status\":\"investigating\",\"impact\":\"minor\",\"startedAt\":\"<time>\",\"resolvedAt\":null,\"createdAt\":\"<time>\",\"updatedAt\":\"<time>\",\"draft\":false,\"autoMonitorId\":null,\"titleTranslations\":{},\"updates\":[],\"monitorIds\":[]},{\"id\":2,\"title\":\"Compatibility draft\",\"status\":\"investigating\",\"impact\":\"minor\",\"startedAt\":\"<time>\",\"resolvedAt\":null,\"createdAt\":\"<time>\",\"updatedAt\":\"<time>\",\"draft\":true,\"autoMonitorId\":null,\"titleTranslations\":{},\"updates\":[],\"monitorIds\":[]},{\"id\":1,\"title\":\"Compatibility published\",\"status\":\"investigating\",\"impact\":\"minor\",\"startedAt\":\"<time>\",\"resolvedAt\":null,\"createdAt\":\"<time>\",\"updatedAt\":\"<time>\",\"draft\":false,\"autoMonitorId\":null,\"titleTranslations\":{},\"updates\":[{\"id\":1,\"incidentId\":1,\"body\":\"Investigating\",\"status\":\"investigating\",\"postedAt\":\"<time>\",\"bodyTranslations\":{}}],\"monitorIds\":[1]}]",
+      "auditDelta": 0,
+      "incidentDelta": 0
+    }
+  ]
+}

@@ -14,6 +14,9 @@
   "include": [
     "apps/api/test/**/*",
     "packages/shared/test/**/*",
-    "e2e/**/*"
+    "e2e/**/*",
+    "compatibility/**/*",
+    "playwright.compatibility.config.ts",
+    "playwright.worker-compatibility.config.ts"
   ]
 }

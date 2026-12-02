@@ -177,7 +177,7 @@ test('Access identity, roles and same-origin mutations are enforced', async () =
 test('preview identity verification authenticates without reading or writing users', async () => {
   const verify = (token?: string, method = 'GET') => worker.fetch(new Request('https://status.example/api/v1/auth/preview-verify', {
     method, headers: token ? { 'Cf-Access-Jwt-Assertion': token } : {},
-  }), { ...env, DB: { prepare: () => { throw new Error('Preview verification must not use D1') } } } as never)
+  }), { ...env, DB: { prepare: () => { throw new Error('Preview verification must not use D1') }, batch: () => { throw new Error('Preview verification must not use D1') } } } as never)
   const newIdentity = await sign('preview-only-id', 'preview-only@example.com')
   const changedEmail = await sign('admin-id', 'changed@example.com')
   assert.equal((await verify(newIdentity)).status, 200)
@@ -206,7 +206,7 @@ test('the preview browser is a read-only viewer on its configured origin through
   const target = { API: api, STATUS_API: api, MONITORING_API: api, STATUS_UI: env.ASSETS, PREVIEW_SELECTOR: selector, PREVIEW_RELEASE: release }
   let dispatches = 0
   const baseline = {
-    API: { fetch: (req: Request) => worker.fetch(req, { ...settings, DB: { prepare() { throw new Error('Baseline D1 was accessed') } } } as never) },
+    API: { fetch: (req: Request) => worker.fetch(req, { ...settings, DB: { prepare() { throw new Error('Baseline D1 was accessed') }, batch() { throw new Error('Baseline D1 was accessed') } } } as never) },
     PREVIEW_DISPATCHER: { fetch: async (req: Request) => {
       dispatches++
       const headers = new Headers(req.headers)
@@ -249,7 +249,7 @@ test('the preview browser is a read-only viewer on its configured origin through
 })
 
 test('gateway checks authenticated preview navigation and API requests without touching baseline D1', async () => {
-  const isolatedEnv = { ...env, DB: { prepare: () => { throw new Error('Baseline D1 was accessed') } } }
+  const isolatedEnv = { ...env, DB: { prepare: () => { throw new Error('Baseline D1 was accessed') }, batch: () => { throw new Error('Baseline D1 was accessed') } } }
   let dispatches = 0
   const gatewayEnv = {
     API: { fetch: (req: Request) => worker.fetch(req, isolatedEnv as never) },
@@ -2322,4 +2322,120 @@ test('delivery history requires Access and administrator permissions even when d
   assert.equal((await request(`${path}/missing/retry`, adminToken, 'POST', {}, 'https://other.example')).response.status, 403)
   const capability = await request('/api/v1/bsp/capabilities', adminToken)
   assert.ok((capability.body as unknown as {supportedRoutes:string[]}).supportedRoutes.includes('/admin/delivery-history'))
+})
+
+test('subscriber publication follows incident and maintenance mutations atomically in baseline and preview', async () => {
+  const scope = 'f'.repeat(64)
+  const owner = crypto.randomUUID()
+  const email = 'merge-subscriber@example.com'
+  const events = ['incident.created','incident.updated','incident.resolved','maintenance.scheduled']
+  const configured = {
+    SUBSCRIBERS_READY:'true', SUBSCRIBER_EMAIL_READY:'true', SUBSCRIBER_EMAIL_FROM:'sender@example.com',
+    SUBSCRIBER_PUBLIC_URL:'https://status.example',
+    SUBSCRIBER_EMAIL_DESTINATIONS:JSON.stringify([{id:'merge',name:'Merge subscriber',address:email}]),
+    SUBSCRIBER_EMAIL:{send:async () => ({messageId:'test'})},
+  }
+  const mutable = env as typeof env & Partial<typeof configured> & { PREVIEW_SUBSCRIBER_SCOPE?:string; PREVIEW_SUBSCRIBER_REQUIRED?:string }
+  const original = await db.prepare('SELECT enabled,allow_email,allowed_events,allow_component_scope,updated_at FROM subscription_settings WHERE id=1').first<{enabled:number;allow_email:number;allowed_events:string;allow_component_scope:number;updated_at:number}>()
+  assert.ok(original)
+  const incidents: string[] = []
+  const maintenances: string[] = []
+  const receiptKeys: string[] = []
+  const newKey = () => { const key=`${Date.now()}.${crypto.randomUUID()}`; receiptKeys.push(key); return key }
+  try {
+    Object.assign(mutable,configured)
+    await db.prepare('INSERT INTO users (id,issuer,subject,email) VALUES (?,?,?,?)').bind(owner,'https://subscriber-merge.invalid',owner,email).run()
+    await db.prepare('UPDATE subscription_settings SET enabled=1,allow_email=1,allowed_events=?,updated_at=0 WHERE id=1').bind(JSON.stringify(events)).run()
+    await db.prepare("INSERT INTO subscribers (user_id,email,status,events,monitor_ids,created_at,updated_at) VALUES (?,?,'active',?,'[]',0,0)").bind(owner,email,JSON.stringify(events)).run()
+    await db.prepare("INSERT INTO preview_subscriber_leases (scope,slot,target,release,expires_at) VALUES (?,6,'a',?,?)").bind(scope,'c'.repeat(40),Date.now()+60_000).run()
+    await db.prepare('INSERT INTO preview_subscription_settings (scope,enabled,allow_email,allowed_events,updated_at) VALUES (?,1,1,?,0)').bind(scope,JSON.stringify(events)).run()
+    await db.prepare("INSERT INTO preview_subscribers (scope,user_id,email,status,events,monitor_ids,created_at,updated_at) VALUES (?, ?,?,'active',?,'[]',0,0)").bind(scope,owner,email,JSON.stringify(events)).run()
+    const baseline = await db.prepare('SELECT id FROM subscribers WHERE user_id=?').bind(owner).first<{id:number}>()
+    const preview = await db.prepare('SELECT id FROM preview_subscribers WHERE scope=? AND user_id=?').bind(scope,owner).first<{id:number}>()
+    assert.ok(baseline && preview)
+    const jobs = async (isPreview:boolean) => {
+      const table=isPreview?'preview_subscriber_deliveries':'subscriber_deliveries'
+      const subscriberId=isPreview?preview.id:baseline.id
+      return (await db.prepare(`SELECT event_type,event_id FROM ${table} WHERE subscriber_id=? ORDER BY rowid`).bind(subscriberId).all<{event_type:string;event_id:string}>()).results.map(row=>({...row}))
+    }
+    for (const isPreview of [false,true]) {
+      if (isPreview) { mutable.PREVIEW_SUBSCRIBER_SCOPE=scope; mutable.PREVIEW_SUBSCRIBER_REQUIRED='true' }
+      const ownBefore=await jobs(isPreview), otherBefore=await jobs(!isPreview)
+      const draft = await request('/api/v1/admin/incidents',operatorToken,'POST',{title:`Subscriber merge ${isPreview}`,impact:'minor',body:'Opening',componentIds:[],notifySubscribers:true})
+      assert.equal(draft.response.status,201)
+      const incidentId=draft.body.id as string
+      incidents.push(incidentId)
+      assert.deepEqual(await jobs(isPreview),ownBefore, 'draft creation must not enqueue')
+      const publishKey=newKey(), publishBody={version:1,notifySubscribers:true}
+      const publish=await request(`/api/v1/admin/incidents/${incidentId}/publish`,operatorToken,'POST',publishBody,undefined,publishKey)
+      assert.equal(publish.response.status,200)
+      const replay=await request(`/api/v1/admin/incidents/${incidentId}/publish`,operatorToken,'POST',publishBody,undefined,publishKey)
+      assert.equal(replay.response.status,200)
+      assert.deepEqual(replay.body,publish.body)
+      const auditTable=isPreview?'preview_audit_events':'audit_events'
+      const auditFilter=isPreview?' AND preview_scope=?':''
+      const auditCount=async()=>Number((await db.prepare(`SELECT count(*) AS n FROM ${auditTable} WHERE entity_type='incident' AND entity_id=?${auditFilter}`).bind(incidentId,...(isPreview?[scope]:[])).first<{n:number}>())?.n)
+      const beforeStale=await auditCount(), jobsBeforeStale=await jobs(isPreview)
+      const staleKey=newKey()
+      const stale=await request(`/api/v1/admin/incidents/${incidentId}/updates`,operatorToken,'POST',{version:1,status:'resolved',body:'Stale',notifySubscribers:true},undefined,staleKey)
+      assert.equal(stale.response.status,409)
+      assert.equal(await auditCount(),beforeStale, 'stale mutation must not audit')
+      assert.deepEqual(await jobs(isPreview),jobsBeforeStale, 'stale mutation must not enqueue')
+      const storedKey=isPreview?`preview:${scope}:${staleKey}`:staleKey
+      assert.equal(await db.prepare('SELECT request_key FROM mutation_receipts WHERE request_key=?').bind(storedKey).first(),null)
+      assert.equal((await request(`/api/v1/admin/incidents/${incidentId}/updates`,operatorToken,'POST',{version:2,status:'monitoring',body:'Mitigation',notifySubscribers:true})).response.status,200)
+      assert.equal((await request(`/api/v1/admin/incidents/${incidentId}/updates`,operatorToken,'POST',{version:3,status:'resolved',body:'Resolved',notifySubscribers:true})).response.status,200)
+      const bsp = (notifySubscribers:boolean) => ({title:`BSP subscriber merge ${isPreview} ${notifySubscribers}`,impact:'minor',body:'Opening',status:'investigating',draft:false,monitorIds:[],notifySubscribers})
+      for (const notify of [false,true]) {
+        const before=await jobs(isPreview)
+        const created=await request('/api/v1/bsp/admin/incidents',operatorToken,'POST',bsp(notify))
+        assert.equal(created.response.status,201)
+        const alias=created.body.id as unknown as number
+        const row=await db.prepare("SELECT entity_id FROM entity_aliases WHERE entity_type='incident' AND alias=?").bind(alias).first<{entity_id:string}>()
+        assert.ok(row);incidents.push(row.entity_id)
+        assert.equal((await jobs(isPreview)).length,before.length+(notify?1:0))
+      }
+      for (const notify of [false,true]) {
+        const now=Date.now(),before=await jobs(isPreview),key=newKey()
+        const body={name:`Maintenance subscriber merge ${isPreview} ${notify}`,description:'',startsAt:now+60_000,endsAt:now+120_000,componentIds:[],notifySubscribers:notify}
+        const created=await request('/api/v1/admin/maintenance',operatorToken,'POST',body,undefined,key)
+        assert.equal(created.response.status,201)
+        const replayed=await request('/api/v1/admin/maintenance',operatorToken,'POST',body,undefined,key)
+        assert.equal(replayed.response.status,201);assert.deepEqual(replayed.body,created.body)
+        maintenances.push(created.body.id as string)
+        assert.equal((await jobs(isPreview)).length,before.length+(notify?1:0))
+      }
+      const ownAfter=await jobs(isPreview)
+      assert.deepEqual(ownAfter.slice(ownBefore.length).map(x=>x.event_type),['incident.created','incident.updated','incident.resolved','incident.created','maintenance.scheduled'])
+      assert.deepEqual(await jobs(!isPreview),otherBefore, 'publication must not enqueue in the other scope')
+      assert.equal(await auditCount(),4, 'replay and stale mutation must not create duplicate audit events')
+      if (isPreview) {
+        assert.equal(Number((await db.prepare("SELECT count(*) AS n FROM audit_events WHERE entity_type='incident' AND entity_id=?").bind(incidentId).first<{n:number}>())?.n),0, 'preview audit must not leak a raw baseline entity')
+        const tagged=await db.prepare("SELECT count(*) AS n FROM audit_events WHERE entity_type='incident' AND entity_id=?").bind(`preview_slot_6:${incidentId}`).first<{n:number}>()
+        assert.equal(Number(tagged?.n),4)
+      }
+    }
+  } finally {
+    delete mutable.PREVIEW_SUBSCRIBER_SCOPE;delete mutable.PREVIEW_SUBSCRIBER_REQUIRED
+    for (const key of Object.keys(configured) as Array<keyof typeof configured>) delete mutable[key]
+    await db.prepare('DELETE FROM preview_subscribers WHERE scope=? AND user_id=?').bind(scope,owner).run()
+    await db.prepare('DELETE FROM subscribers WHERE user_id=?').bind(owner).run()
+    await db.prepare('DELETE FROM preview_subscription_settings WHERE scope=?').bind(scope).run()
+    await db.prepare('DELETE FROM preview_subscriber_leases WHERE scope=?').bind(scope).run()
+    for (const id of incidents) {
+      await db.prepare("DELETE FROM preview_audit_events WHERE preview_scope=? AND entity_type='incident' AND entity_id=?").bind(scope,id).run()
+      await db.prepare("DELETE FROM audit_events WHERE entity_type='incident' AND entity_id IN (?,?)").bind(id,`preview_slot_6:${id}`).run()
+      await db.prepare("DELETE FROM entity_aliases WHERE entity_type='incident' AND entity_id=?").bind(id).run()
+      await db.prepare('DELETE FROM incidents WHERE id=?').bind(id).run()
+    }
+    for (const id of maintenances) {
+      await db.prepare("DELETE FROM preview_audit_events WHERE preview_scope=? AND entity_type='maintenance' AND entity_id=?").bind(scope,id).run()
+      await db.prepare("DELETE FROM audit_events WHERE entity_type='maintenance' AND entity_id IN (?,?)").bind(id,`preview_slot_6:${id}`).run()
+      await db.prepare("DELETE FROM entity_aliases WHERE entity_type='maintenance' AND entity_id=?").bind(id).run()
+      await db.prepare('DELETE FROM maintenance WHERE id=?').bind(id).run()
+    }
+    for (const key of receiptKeys) await db.prepare('DELETE FROM mutation_receipts WHERE request_key IN (?,?)').bind(key,`preview:${scope}:${key}`).run()
+    await db.prepare('UPDATE subscription_settings SET enabled=?,allow_email=?,allowed_events=?,allow_component_scope=?,updated_at=? WHERE id=1').bind(original.enabled,original.allow_email,original.allowed_events,original.allow_component_scope,original.updated_at).run()
+    await db.prepare('DELETE FROM users WHERE id=?').bind(owner).run()
+  }
 })

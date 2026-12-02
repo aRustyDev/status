@@ -133,6 +133,7 @@ test('body read shares the deadline and cancels a stalled stream', async () => {
   const result = await evaluateHttpMonitor({ ...base(), timeoutMs: 1000, keyword: 'ready' }, environment(async () => new Response(body)))
   assert.equal(result.status, 'down')
   assert.deepEqual(result.reasons, ['request_timeout'])
+  assert.equal(result.httpStatus, 200)
   assert.equal(cancelled, true)
 })
 

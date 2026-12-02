@@ -248,7 +248,7 @@ async function queueTimingEvent(x:Awaited<ReturnType<typeof setup>>) {
 test('a lost or expired notification lease cannot transmit after slow resolution',async()=>{
   for(const reason of ['lease','age'] as const) {
     const x=await setup();await queueTimingEvent(x)
-    const db={...x.db,prepare(sql:string){
+    const db={batch:x.db.batch.bind(x.db),...x.db,prepare(sql:string){
       if(sql.includes('SELECT o.created_at AS createdAt,o.lease_until AS leaseUntil,')) {
         if(reason==='lease') x.local.db.prepare("UPDATE notification_outbox SET lease_token='another-worker'").run()
         else x.local.db.prepare('UPDATE notification_outbox SET created_at=?').run(Date.now()-3_600_001)
@@ -290,7 +290,7 @@ test('a notification does not send if the final lease query consumes its send wi
   const realNow=Date.now;let now=realNow()
   try {
     Date.now=()=>now
-    const db={...x.db,prepare(sql:string){
+    const db={batch:x.db.batch.bind(x.db),...x.db,prepare(sql:string){
       const statement=x.db.prepare(sql)
       if(!sql.includes('SELECT o.created_at AS createdAt,o.lease_until AS leaseUntil,')) return statement
       return {bind(...values:unknown[]){statement.bind(...values);return this},async first(){const value=await statement.first();now+=11_000;return value}} as D1PreparedStatement
@@ -306,7 +306,7 @@ test('a notification defers when a scheduled maintenance window starts during it
   x.local.db.prepare("INSERT INTO maintenance (id,name,starts_at,ends_at,created_at,updated_at) VALUES ('m','window',?,?,?,?)").run(now+1_000,now+60_000,now,now)
   try {
     Date.now=()=>now
-    const db={...x.db,prepare(sql:string){
+    const db={batch:x.db.batch.bind(x.db),...x.db,prepare(sql:string){
       const statement=x.db.prepare(sql)
       if(!sql.includes('SELECT o.created_at AS createdAt,o.lease_until AS leaseUntil,')) return statement
       return {bind(...values:unknown[]){statement.bind(...values);return this},async first(){const value=await statement.first();now+=2_000;return value}} as D1PreparedStatement
@@ -430,7 +430,7 @@ test('a window starting after claim defers a notification before network transmi
   x.db.prepare("UPDATE notification_transition_state SET status='down',generation=generation+1 WHERE check_id=?").bind(checkId),
  ])
  let inserted=false
- const db={prepare(sql:string) {
+ const db={batch:x.db.batch.bind(x.db),prepare(sql:string) {
   if(!inserted && sql.includes('FROM notification_outbox o JOIN http_checks')) {
    inserted=true;x.local.db.prepare("INSERT INTO maintenance (id,name,starts_at,ends_at,created_at,updated_at) VALUES ('m','window',?,?,?,?)").run(now-1000,now+60_000,now,now)
   }
@@ -529,7 +529,7 @@ test('webhook preflight refuses credentials rotated or deleted after resolution'
    x.db.prepare("UPDATE http_checks SET last_status='down',last_scheduled_at=100,last_result_at=100 WHERE id=?").bind(checkId),
   ])
   let changed=false
-  const db={prepare(sql:string) {
+  const db={batch:x.db.batch.bind(x.db),prepare(sql:string) {
    if(!changed && sql.includes('FROM notification_outbox o JOIN http_checks') && sql.includes('JOIN vault_secrets v')) {
     changed=true
     if(change==='delete') x.local.db.prepare('DELETE FROM vault_secrets WHERE id=?').run(x.secret.id)
@@ -546,7 +546,7 @@ test('webhook preflight refuses credentials rotated or deleted after resolution'
 
 test('manual webhook tests refuse credentials rotated after resolution',async()=>{
  const x=await setup();let changed=false
- const db={prepare(sql:string) {
+ const db={batch:x.db.batch.bind(x.db),prepare(sql:string) {
   if(!changed && sql.includes('SELECT 1 FROM notification_channels c JOIN vault_secrets v')) {
    changed=true;x.local.db.prepare('UPDATE vault_secrets SET version=version+1 WHERE id=?').run(x.secret.id)
   }
@@ -566,7 +566,7 @@ test('a maintenance window or credential fault beginning during validation defer
    x.db.prepare("UPDATE http_checks SET last_status='down',last_scheduled_at=100,last_result_at=100 WHERE id=?").bind(checkId),
   ])
   let changed=false
-  const db={prepare(sql:string) {
+  const db={batch:x.db.batch.bind(x.db),prepare(sql:string) {
    if (!changed && sql.includes('SELECT vault_id,secret_id FROM notification_channels')) {
     changed=true
     if(reason==='maintenance') x.local.db.prepare("INSERT INTO maintenance (id,name,starts_at,ends_at,created_at,updated_at) VALUES ('m','window',?,?,?,?)").run(now-1000,now+60_000,now,now)
@@ -687,7 +687,7 @@ test('channel rename does not retry an in-flight send and retains its acknowledg
 test('channel rename during claimed pre-send validation defers rather than discarding',async()=>{
   const x=await setup();await queueTimingEvent(x)
   let renamed=false
-  const db={...x.db,prepare(sql:string){
+  const db={batch:x.db.batch.bind(x.db),...x.db,prepare(sql:string){
     const statement=x.db.prepare(sql)
     if(renamed || !sql.includes('SELECT 1 AS present FROM notification_channels WHERE')) return statement
     return {bind(...values:unknown[]){statement.bind(...values);return this},async first(){
