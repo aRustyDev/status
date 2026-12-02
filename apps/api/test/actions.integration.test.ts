@@ -113,7 +113,9 @@ describe('action runs', () => {
     await linkedAction(monitor.id)
 
     await scheduleActionRuns(monitor, 'down', 'up', 'connection refused')
-    await settle()
+    for (let waited = 0; waited < 5_000 && (await runsOf())[0]?.status !== 'succeeded'; waited += 25) {
+      await new Promise((resolve) => setTimeout(resolve, 25))
+    }
 
     assert.equal(requests.length, 1)
     assert.equal(requests[0]!.method, 'POST')
@@ -545,6 +547,9 @@ describe('action failure notifications', () => {
     const action = await linkedAction(monitor.id, { path: '/cancel-while-sending' })
     for (const channelId of [hears.id, off.id]) await db.insert(actionNotificationChannels).values({ actionId: action.id, channelId })
     await scheduleActionRuns(monitor, 'down', 'up', null)
+    for (let waited = 0; waited < 5_000 && (await runsOf())[0]?.status !== 'cancelled'; waited += 25) {
+      await new Promise((resolve) => setTimeout(resolve, 25))
+    }
     await settle()
 
     assert.equal((await db.select().from(actionRuns))[0]!.status, 'cancelled')
@@ -554,7 +559,10 @@ describe('action failure notifications', () => {
     await db.delete(actionRuns)
     await db.update(actions).set({ config: JSON.stringify({ url: `${baseUrl}/ok`, method: 'POST' }) }).where(eq(actions.id, action.id))
     await scheduleActionRuns(monitor, 'down', 'up', null)
-    await settle()
+    for (let waited = 0; waited < 5_000 && !told().includes('/notify'); waited += 25) {
+      await new Promise((resolve) => setTimeout(resolve, 25))
+    }
+    await awaitFirstAttempts()
     // The channel that is disabled stays silent even though it is set to hear about successes.
     assert.deepEqual(told(), ['/notify'])
   })

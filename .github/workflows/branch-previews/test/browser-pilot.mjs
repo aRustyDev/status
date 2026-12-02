@@ -61,7 +61,7 @@ const api = { fetch(request) {
   return worker.fetch(request, {
     DEPLOYMENT_ENVIRONMENT: 'staging', PREVIEW_BROWSER_ORIGIN: origin,
     PREVIEW_BROWSER_CLIENT_ID: clientId, ACCESS_AUD: audience, ACCESS_TEAM_DOMAIN: new URL(issuer).hostname,
-    DB: { prepare(query) {
+    DB: { batch() { throw new Error('Preview browser attempted an unexpected database mutation') }, prepare(query) {
       if (query === 'SELECT alias, entity_type, entity_id FROM entity_aliases') return { all: async () => ({ results: [] }) }
       throw new Error('Preview browser attempted an unexpected database query')
     } },

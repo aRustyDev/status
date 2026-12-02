@@ -4,17 +4,18 @@ import { getGatusSnapshot, type GatusBinding, type GatusCatalogEntry } from './g
 import { parsePersistedHttpConfig, parseVaultHttpAuth, requestAllowedForEndpoint } from '../../probe/src/http-monitor'
 import { ProbeTestTimeout, requestProbeTest } from './probe-test'
 import { getSystemHealthReport } from './system-health'
-import { vaultApi, vaultKeyReady, VaultError } from './vault'
+import { vaultApiForStorage, vaultKeyReadyFor, VaultError } from './vault'
 import { channelApi, ChannelError } from './channels'
-import { deliveryHistoryApi, deliveryHistoryAvailable } from './delivery-history'
+import { deliveryHistoryApi } from './delivery-history'
 import { channelEndpoints, type ChannelEnvironment } from './channels-runtime'
 import { emailChannelFingerprint, emailDestinations, emailReady, type EmailChannelEnv } from './email-channel'
-import { resolveChannelCredential } from './vault-resolver'
 import { actionApi, ActionError } from './actions'
 import { actionEndpoints, type ActionEnvironment } from './actions-runtime'
 import { checkFallback, FallbackConflictError, getFallback, publishFallback, saveFallback } from './static-fallback'
-import { boundedBody, receiptContext, findReceipt, receiptClaim, receiptFinish, ReceiptError, type Receipt, type ReceiptContext } from './idempotency'
+import { boundedBody, receiptContext, ReceiptError, type Receipt, type ReceiptContext } from './idempotency'
 import { fallbackPreviewRead, isFallbackPreviewViewer } from './issue14-fallback-preview'
+import { resolveStorage, StorageConfigurationError } from './storage/config'
+import type { ApplicationStorage, AuditQuery, MonitorMutation, Role, StoredCheck, User } from './storage/contract'
 
 interface Env extends EmailChannelEnv {
   API_SCOPE?: string
@@ -23,6 +24,7 @@ interface Env extends EmailChannelEnv {
   PREVIEW_RELEASE?: string
   PREVIEW_FIXTURE?: Fetcher
   DB: D1Database
+  STATUS_STORAGE_BACKEND?: string
   VAULT_ENCRYPTION_KEY?: string
   MONITOR_AUTH_READY?: string
   MONITOR_OAUTH2_READY?: string
@@ -51,13 +53,10 @@ interface Env extends EmailChannelEnv {
 }
 
 async function notificationsReady(env: Env): Promise<boolean> {
-  return env.CHANNELS_READY === 'true' && (emailReady(env) || (channelEndpoints(env.CHANNEL_ENDPOINTS).size > 0 && await vaultKeyReady(env.DB, env.VAULT_ENCRYPTION_KEY)))
+  return env.CHANNELS_READY === 'true' && (emailReady(env) || (channelEndpoints(env.CHANNEL_ENDPOINTS).size > 0 && await vaultKeyReadyFor(resolveStorage(env).vault, env.VAULT_ENCRYPTION_KEY)))
 }
 
-type Role = 'viewer' | 'operator' | 'admin'
-type User = { id: string; issuer: string; subject: string; email: string; role: Role; version: number; previewBrowser?: true }
 type Json = Record<string, unknown>
-type Row = Record<string, unknown>
 
 class HttpError extends Error {
   constructor(readonly status: number, message: string) { super(message) }
@@ -88,7 +87,7 @@ async function validateMonitorAuth(env: Env, value: unknown, endpointId: string)
   if (vaultHeaders && Object.keys(vaultHeaders).length) {
     if (env.MONITOR_AUTH_READY !== 'true') throw new HttpError(503, 'Monitor credentials are unavailable')
     for (const ref of Object.values(vaultHeaders)) {
-      if (!await stmt(env.DB, "SELECT id FROM vault_secrets WHERE id=? AND vault_id=? AND type='value'", ref.secretId, ref.vaultId).first()) return bad('Select an available Secure Value secret')
+      if (!await resolveStorage(env).auxiliary.secretExists(ref.vaultId, ref.secretId, 'value')) return bad('Select an available Secure Value secret')
     }
   }
   const auth = config.auth
@@ -104,7 +103,7 @@ async function validateMonitorAuth(env: Env, value: unknown, endpointId: string)
     if (endpoint.authProviders?.[parsed.type]?.id !== providerId) return bad('Select an approved authentication provider')
   }
   const ref = parsed.type === 'basic' ? parsed.basic.vault : parsed.type === 'oauth2' ? parsed.oauth2.vault : parsed.cas.vault
-  if (!await stmt(env.DB, "SELECT id FROM vault_secrets WHERE id=? AND vault_id=? AND type='userpass'", ref.secretId, ref.vaultId).first()) return bad('Select an available user/password secret')
+  if (!await resolveStorage(env).auxiliary.secretExists(ref.vaultId, ref.secretId, 'userpass')) return bad('Select an available user/password secret')
 }
 // Reuse jose's issuer-scoped JWKS cache across requests in this isolate. The
 // resolver retains jose's freshness and key-rotation behavior; it never stores
@@ -190,16 +189,11 @@ async function accessIdentity(request: Request, env: Env): Promise<AccessIdentit
 async function authenticate(request: Request, env: Env): Promise<User> {
   const identity = await accessIdentity(request, env)
   if (identity.previewBrowser) return { ...identity, id: 'preview-browser', role: 'viewer', version: 1 }
-  const { issuer, subject, email } = identity
-  await env.DB.prepare('INSERT INTO users (id, issuer, subject, email) VALUES (?, ?, ?, ?) ON CONFLICT(issuer, subject) DO UPDATE SET email=excluded.email').bind(id(), issuer, subject, email).run()
-  const user = await env.DB.prepare('SELECT * FROM users WHERE issuer=? AND subject=?').bind(issuer, subject).first<User>()
-  if (!user) throw new Error('User lookup failed')
-  return user
+  return resolveStorage(env).identities.findOrCreateIdentity(identity, id())
 }
 function requireRole(user: User, role: Role) {
   if (roles[user.role] < roles[role]) throw new HttpError(403, 'Insufficient role')
 }
-function stmt(db: D1Database, sql: string, ...params: unknown[]): D1PreparedStatement { return db.prepare(sql).bind(...params) }
 // Audit output is deliberately an allowlist: older records may contain arbitrary
 // user-supplied text or credentials, and new records must not persist them.
 function safeAuditDetails(input: unknown): Json {
@@ -219,7 +213,7 @@ function safeAuditDetails(input: unknown): Json {
 function parsedAuditDetails(value: unknown): Json {
   try { return safeAuditDetails(JSON.parse(String(value))) } catch { return {} }
 }
-async function auditPage(db: D1Database, request: Request): Promise<Response> {
+async function auditPage(storage: ApplicationStorage, request: Request): Promise<Response> {
   const params = new URL(request.url).searchParams
   const number = (key: string, fallback: number, min: number, max: number) => {
     const raw = params.get(key)
@@ -232,26 +226,17 @@ async function auditPage(db: D1Database, request: Request): Promise<Response> {
   const page = number('page', 1, 1, 1000000), limit = number('limit', 50, 1, 100)
   const from = number('from', 0, 0, Number.MAX_SAFE_INTEGER), to = number('to', Number.MAX_SAFE_INTEGER, 0, Number.MAX_SAFE_INTEGER)
   if (from > to) return bad('Invalid date range')
-  const clauses = ['created_at>=?', 'created_at<=?'], values: unknown[] = [from, to]
-  for (const [key, column] of [['userEmail', 'actor_email'], ['entityType', 'entity_type'], ['action', 'action']] as const) {
+  const query: AuditQuery = { page, limit, from, to }
+  for (const key of ['userEmail', 'entityType', 'action'] as const) {
     const value = params.get(key)
     if (value === null || value === '') continue
     if (value.length > 200) return bad(`Invalid ${key}`)
-    if (key === 'userEmail') { clauses.push(`${column} LIKE ? ESCAPE '\\'`); values.push(`%${value.replace(/[\\%_]/g, '\\$&')}%`) }
-    else { clauses.push(`${column}=?`); values.push(value) }
+    query[key] = value
   }
-  const where = clauses.join(' AND ')
-  const count = await stmt(db, `SELECT COUNT(*) AS count FROM audit_events WHERE ${where}`, ...values).first<{count:number}>()
-  const rows = await stmt(db, `SELECT id, actor_email AS userEmail, action, entity_type AS entityType, entity_id AS entityId, created_at AS timestamp, details FROM audit_events WHERE ${where} ORDER BY created_at DESC, rowid DESC LIMIT ? OFFSET ?`, ...values, limit, (page - 1) * limit).all<{id:string; userEmail:string; action:string; entityType:string; entityId:string; timestamp:number; details:string}>()
-  const total = count?.count ?? 0
-  return json({ entries: rows.results.map(({ details, ...row }) => ({ ...row, entityName: row.entityId, diff: parsedAuditDetails(details) })), total, page, limit, pages: Math.max(1, Math.ceil(total / limit)) })
+  const { entries, total } = await storage.records.auditPage(query)
+  return json({ entries: entries.map(({ details, ...row }) => ({ ...row, entityName: row.entityId, diff: parsedAuditDetails(details) })), total, page, limit, pages: Math.max(1, Math.ceil(total / limit)) })
 }
-function audit(db: D1Database, user: User, action: string, entityType: string, entityId: string, details: Json, guard?: { table: string; token: string; id?: string }): D1PreparedStatement {
-  const values = [id(), user.email, action, entityType, entityId, Date.now(), JSON.stringify(safeAuditDetails(details))]
-  if (!guard) return stmt(db, 'INSERT INTO audit_events (id, actor_email, action, entity_type, entity_id, created_at, details) VALUES (?, ?, ?, ?, ?, ?, ?)', ...values)
-  return stmt(db, `INSERT INTO audit_events (id, actor_email, action, entity_type, entity_id, created_at, details) SELECT ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM ${guard.table} WHERE id=? AND mutation_key=?)`, ...values, guard.id ?? entityId, guard.token)
-}
-async function replayReceipt(db: D1Database, ctx: ReceiptContext, row: Receipt): Promise<Response> {
+async function replayReceipt(storage: ApplicationStorage, ctx: ReceiptContext, row: Receipt): Promise<Response> {
   const body = ctx.body, id = row.result_id, version = row.result_version
   const path = ctx.path.replace(/^\/api\/v1\/bsp\//, '/api/v1/')
   if ((ctx.method === 'POST' && path === '/api/v1/admin/monitors') || (ctx.method === 'PATCH' && /^\/api\/v1\/admin\/monitors\/[^/]+$/.test(path))) return json({ id: row.result_alias, version }, row.status)
@@ -265,7 +250,7 @@ async function replayReceipt(db: D1Database, ctx: ReceiptContext, row: Receipt):
     let ids = componentIds(body.componentIds ?? [])
     if (ctx.path.startsWith('/api/v1/bsp/') && Array.isArray(body.monitorIds)) {
       const aliases = [...new Set(body.monitorIds.map(Number))]
-      const rows = aliases.length ? (await db.prepare(`SELECT alias,entity_id FROM entity_aliases WHERE entity_type='component' AND alias IN (${aliases.map(() => '?').join(',')})`).bind(...aliases).all<{alias:number;entity_id:string}>()).results : []
+      const rows = await storage.records.componentAliases(aliases)
       const byAlias = new Map(rows.map(item => [item.alias, item.entity_id]))
       ids = aliases.map(alias => byAlias.get(alias)!).filter(Boolean)
     }
@@ -275,77 +260,9 @@ async function replayReceipt(db: D1Database, ctx: ReceiptContext, row: Receipt):
   return json({ id, version }, row.status)
 }
 
-async function commitMutation(db: D1Database, statements: D1PreparedStatement[], ctx: ReceiptContext | null,
-  resultId: string, resultVersion: number, status: number, guardSql: string, guardValues: unknown[], aliasType?: string): Promise<Receipt | null> {
-  if (!ctx) { if (statements.length) await db.batch(statements); return null }
-  const token = id()
-  try {
-    await db.batch([db.prepare('DELETE FROM mutation_receipts WHERE rowid IN (SELECT rowid FROM mutation_receipts WHERE expires_at<=? LIMIT 100)').bind(Date.now()), receiptClaim(db, ctx, token), ...statements, receiptFinish(db, ctx, token, status, resultId, resultVersion, guardSql, guardValues, aliasType)])
-    return null
-  } catch (error) {
-    const existing = await findReceipt(db, ctx)
-    if (existing) return existing
-    if (error instanceof Error && error.message.includes('NOT NULL constraint failed: mutation_receipts.status')) throw new HttpError(409, 'This record changed. Reload and try again.')
-    if (error instanceof Error && error.message.includes('Mutation identity changed')) throw new HttpError(403, 'Insufficient role')
-    throw error
-  }
-}
-
-async function mutate(db: D1Database, first: D1PreparedStatement, rest: D1PreparedStatement[], ctx: ReceiptContext | null,
-  resultId: string, resultVersion: number, guardSql: string, guardValues: unknown[]): Promise<Receipt | null> {
-  if (ctx) return commitMutation(db, [first, ...rest], ctx, resultId, resultVersion, 200, guardSql, guardValues)
-  const result = await db.batch([first, ...rest])
-  if (!result[0].meta.changes) throw new HttpError(409, 'This record changed. Reload and try again.')
-  return null
-}
-async function validateComponents(db: D1Database, ids: string[]) {
-  if (!ids.length) return
-  const result = await stmt(db, `SELECT COUNT(*) AS count FROM components WHERE id IN (${ids.map(() => '?').join(',')})`, ...ids).first<{ count: number }>()
-  if (result?.count !== ids.length) bad('Unknown component')
-}
-function links(db: D1Database, table: 'incident_components' | 'maintenance_components', key: string, owner: string, ids: string[], guardTable?: string, token?: string): D1PreparedStatement[] {
-  return ids.map(component => guardTable
-    ? stmt(db, `INSERT INTO ${table} (${key}, component_id) SELECT ?, ? WHERE EXISTS (SELECT 1 FROM ${guardTable} WHERE id=? AND mutation_key=?) AND NOT EXISTS (SELECT 1 FROM ${table} WHERE ${key}=? AND component_id=?)`, owner, component, owner, token, owner, component)
-    : stmt(db, `INSERT INTO ${table} (${key}, component_id) VALUES (?, ?)`, owner, component))
-}
-async function listIncidents(db: D1Database, admin: boolean): Promise<Json[]> {
-  const visibility = admin ? '' : 'AND draft=0'
-  const selected = `SELECT * FROM incidents WHERE 1=1 ${visibility} AND (
-    status <> 'resolved' OR id IN (
-      SELECT id FROM incidents WHERE status='resolved' ${visibility} ORDER BY created_at DESC, id DESC LIMIT 200
-    )
-  )`
-  const [records, related, updates] = await Promise.all([
-    db.prepare(`WITH selected AS (${selected}) SELECT * FROM selected ORDER BY created_at DESC, id DESC`).all<Row>(),
-    db.prepare(`WITH selected AS (${selected}) SELECT ic.incident_id, ic.component_id, c.name AS component_name FROM incident_components ic JOIN selected i ON i.id=ic.incident_id JOIN components c ON c.id=ic.component_id`).all<{incident_id:string;component_id:string;component_name:string}>(),
-    db.prepare(`WITH selected AS (${selected}) SELECT u.incident_id, u.id, u.body, u.status, u.posted_at AS postedAt FROM incident_updates u JOIN selected i ON i.id=u.incident_id ORDER BY u.posted_at, u.rowid`).all<{incident_id:string}>(),
-  ])
-  return records.results.map(row => ({ id:row.id,title:row.title,status:row.status,impact:row.impact,draft:Boolean(row.draft),createdAt:row.created_at,updatedAt:row.updated_at,resolvedAt:row.resolved_at,version:row.version,componentIds:related.results.filter(r=>r.incident_id===row.id).map(r=>r.component_id),componentNames:Object.fromEntries(related.results.filter(r=>r.incident_id===row.id).map(r=>[r.component_id,r.component_name])),updates:updates.results.filter(r=>r.incident_id===row.id) }))
-}
-async function listMaintenance(db: D1Database, admin: boolean): Promise<Json[]> {
-  const now = Date.now()
-  const visibility = admin ? '' : 'AND cancelled=0'
-  const selected = `SELECT * FROM maintenance WHERE 1=1 ${visibility} AND (
-    (cancelled=0 AND ends_at>?) OR id IN (
-      SELECT id FROM maintenance WHERE (cancelled=1 OR ends_at<=?) ${visibility}
-      ORDER BY starts_at DESC, id DESC LIMIT 200
-    )
-  )`
-  const [rows, related] = await Promise.all([
-    stmt(db, `WITH selected AS (${selected}) SELECT * FROM selected ORDER BY starts_at DESC, id DESC`, now, now).all<Row>(),
-    stmt(db, `WITH selected AS (${selected}) SELECT mc.maintenance_id, mc.component_id, c.name AS component_name FROM maintenance_components mc JOIN selected m ON m.id=mc.maintenance_id JOIN components c ON c.id=mc.component_id`, now, now).all<{maintenance_id:string;component_id:string;component_name:string}>(),
-  ])
-  return rows.results.map(row => ({ id:row.id,name:row.name,description:row.description,startsAt:row.starts_at,endsAt:row.ends_at,componentIds:related.results.filter(r=>r.maintenance_id===row.id).map(r=>r.component_id),componentNames:Object.fromEntries(related.results.filter(r=>r.maintenance_id===row.id).map(r=>[r.component_id,r.component_name])),state:row.cancelled ? 'cancelled' : Number(row.starts_at)>now ? 'upcoming' : Number(row.ends_at)>now ? 'active' : 'past',version:row.version }))
-}
-async function listComponents(db: D1Database, incidents: Json[], maintenance: Json[], env: Env): Promise<Json[]> {
-  const rows = await db.prepare(`SELECT c.*, h.endpoint_id, h.enabled AS check_enabled, h.last_status, h.last_effective_status, h.last_effective_scheduled_at, h.last_scheduled_at, h.last_result_at,
-    h.interval_minutes, h.dependency_affected, h.dependency_causes, h.dependency_scheduled_at, r.fingerprint AS registered_fingerprint, g.source_id, g.kind AS source_kind,
-    g.source_key, g.source_name, g.source_group, g.stale_after_seconds, g.advisory
-    FROM components c LEFT JOIN http_checks h ON h.component_id=c.id
-    LEFT JOIN endpoint_registry r ON r.endpoint_id=h.endpoint_id
-    LEFT JOIN gatus_sources g ON g.component_id=c.id
-    WHERE g.component_id IS NULL OR g.active=1 ORDER BY position, name`).all<Row>()
-  const sourceRows = rows.results.filter(row => row.source_id != null)
+async function listComponents(storage: ApplicationStorage, incidents: Json[], maintenance: Json[], env: Env): Promise<Json[]> {
+  const rows = await storage.records.components()
+  const sourceRows = rows.filter(row => row.source_id != null)
   if (env.GATUS_REQUIRED !== undefined && !['true', 'false'].includes(env.GATUS_REQUIRED)) throw new HttpError(503, 'Invalid Gatus configuration')
   if ((env.GATUS || env.GATUS_REQUIRED === 'true') && !sourceRows.length) throw new HttpError(503, 'Gatus catalog is not configured')
   const catalog: GatusCatalogEntry[] = sourceRows.map(row => ({
@@ -358,7 +275,7 @@ async function listComponents(db: D1Database, incidents: Json[], maintenance: Js
   const configured = parseEndpoints(env.ENDPOINTS, env.OAUTH2_PROVIDERS)
   const fingerprints = new Map(await Promise.all([...configured].map(async ([id, endpoint]) => [id, await endpointFingerprint(endpoint)] as const)))
   const severity: Record<string, number> = { operational: 0, unknown: 1, affected: 1.5, degraded: 2, down: 3 }
-  return rows.results.map(row => {
+  return rows.map(row => {
     let state = String(row.manual_status)
     let checkStatus: string | null = null
     const isGatus = row.source_id != null
@@ -408,14 +325,14 @@ function approvedEndpoints(env: Env): Endpoint[] {
 
 async function api(request: Request, env: Env, user: User, path: string, receipt: ReceiptContext | null = null): Promise<Response> {
   const method = request.method
-  const db = env.DB
+  const storage = resolveStorage(env)
   if (path === '/api/v1/auth/me' && method === 'GET') return json({ id: user.id, email: user.email, role: user.role, version: user.version, serverTime: Date.now(), ...(isFallbackPreviewViewer(env, user, request) ? { previewActionRuns: true } : {}) })
   if (path.startsWith('/api/v1/public/') && method === 'GET') {
-    if (path === '/api/v1/public/incidents') return json(await listIncidents(db, false))
-    if (path === '/api/v1/public/maintenances') return json(await listMaintenance(db, false))
+    if (path === '/api/v1/public/incidents') return json(await storage.records.incidents(false))
+    if (path === '/api/v1/public/maintenances') return json(await storage.records.maintenance(false, Date.now()))
     if (path === '/api/v1/public/status') {
-      const [incidents, maintenance] = await Promise.all([listIncidents(db, false), listMaintenance(db, false)])
-      return json({ components: await listComponents(db, incidents, maintenance, env), activeIncidents: incidents.filter(i => i.status !== 'resolved'), activeMaintenanceWindows: maintenance.filter(m => m.state === 'active') })
+      const [incidents, maintenance] = await Promise.all([storage.records.incidents(false), storage.records.maintenance(false, Date.now())])
+      return json({ components: await listComponents(storage, incidents, maintenance, env), activeIncidents: incidents.filter(i => i.status !== 'resolved'), activeMaintenanceWindows: maintenance.filter(m => m.state === 'active') })
     }
   }
   if (!path.startsWith('/api/v1/admin/')) throw new HttpError(404, 'Not found')
@@ -424,16 +341,16 @@ async function api(request: Request, env: Env, user: User, path: string, receipt
   if (parts.length > 3) throw new HttpError(404, 'Not found')
   requireRole(user, resource === 'users' || resource === 'audit' || resource === 'checks' || resource === 'endpoints' ? 'admin' : 'operator')
   if (method === 'GET') {
-    if (resource === 'incidents' && !recordId) return json(await listIncidents(db, true))
-    if (resource === 'maintenance' && !recordId) return json(await listMaintenance(db, true))
-    if (resource === 'components' && !recordId) return json(await listComponents(db, await listIncidents(db, false), await listMaintenance(db, false), env))
-    if (resource === 'users' && !recordId) return json((await db.prepare('SELECT id, email, role, version FROM users ORDER BY email').all()).results)
+    if (resource === 'incidents' && !recordId) return json(await storage.records.incidents(true))
+    if (resource === 'maintenance' && !recordId) return json(await storage.records.maintenance(true, Date.now()))
+    if (resource === 'components' && !recordId) return json(await listComponents(storage, await storage.records.incidents(false), await storage.records.maintenance(false, Date.now()), env))
+    if (resource === 'users' && !recordId) return json(await storage.identities.list())
     if (resource === 'audit' && !recordId) {
-      const rows = await db.prepare('SELECT id, actor_email AS actorEmail, action, entity_type AS entityType, entity_id AS entityId, created_at AS createdAt, details FROM audit_events ORDER BY created_at DESC LIMIT 200').all<Row>()
-      return json(rows.results.map(row => ({ ...row, details: JSON.stringify(parsedAuditDetails(row.details)) })))
+      const rows = await storage.records.recentAudit()
+      return json(rows.map(({ userEmail, timestamp, details, ...row }) => ({ ...row, actorEmail: userEmail, createdAt: timestamp, details: JSON.stringify(parsedAuditDetails(details)) })))
     }
     if (resource === 'checks' && !recordId) {
-      const checks = (await db.prepare('SELECT id, component_id AS componentId, endpoint_id AS endpointId, enabled, interval_minutes AS intervalMinutes, expected_status AS expectedStatus, config_version AS version, advanced_config AS advancedConfig FROM http_checks').all<Row>()).results
+      const checks = await storage.monitors.list()
       return json(checks.map(check => {
         if (check.advancedConfig === null) return check
         try {
@@ -447,7 +364,7 @@ async function api(request: Request, env: Env, user: User, path: string, receipt
     if (resource === 'endpoints' && !recordId) return json(approvedEndpoints(env).map(endpoint => ({ id: endpoint.id, name: endpoint.name, ...(env.MONITOR_REQUEST_READY === 'true' && endpoint.requestPolicy ? { requestPolicy: endpoint.requestPolicy } : {}), ...(endpoint.authProviders ? { authProviders: Object.fromEntries(Object.entries(endpoint.authProviders).filter(([mode]) => (mode === 'oauth2' ? env.MONITOR_OAUTH2_READY : env.MONITOR_CAS_READY) === 'true').map(([mode, provider]) => [mode, { id: provider.id, name: provider.name }])) } : {}) })))
     throw new HttpError(404, 'Not found')
   }
-  if (resource === 'components' && recordId && method !== 'GET' && await stmt(db, 'SELECT component_id FROM gatus_sources WHERE component_id=?', recordId).first()) throw new HttpError(403, 'Gatus-managed component is read-only')
+  if (resource === 'components' && recordId && method !== 'GET' && await storage.monitors.isGatusComponent(recordId)) throw new HttpError(403, 'Gatus-managed component is read-only')
   const body = await parseBody(request)
   const now = Date.now()
   if (resource === 'components') {
@@ -456,20 +373,19 @@ async function api(request: Request, env: Env, user: User, path: string, receipt
       const name = string(body.name, 'name', 200)
       const status = choice(body.manualStatus ?? 'operational', 'manualStatus', healthStatuses)
       const position = body.position === undefined ? 0 : timestamp(body.position, 'position')
-      const replay = await commitMutation(db, [stmt(db, 'INSERT INTO components (id,name,position,manual_status,updated_at) VALUES (?,?,?,?,?)', componentId, name, position, status, now), audit(db,user,'create','component',componentId,{name,status})], receipt, componentId, 1, 201, 'SELECT 1 FROM components WHERE id=?', [componentId])
-      if (replay) return replayReceipt(db, receipt!, replay)
+      const replay = await storage.components.create({ id: componentId, name, position, status, now, actorEmail: user.email, receipt })
+      if (replay) return replayReceipt(storage, receipt!, replay)
       return json({ id: componentId, name, position, manualStatus: status, version: 1 }, 201)
     }
     if (method === 'PATCH' && recordId && !action) {
       if (receipt && (!Object.hasOwn(body, 'name') || !Object.hasOwn(body, 'manualStatus') || !Object.hasOwn(body, 'position'))) return bad('Idempotent component edits require all component fields')
-      const current = await stmt(db, 'SELECT * FROM components WHERE id=?', recordId).first<Row>()
+      const current = await storage.components.get(recordId)
       if (!current) throw new HttpError(404, 'Component not found')
       const name = body.name === undefined ? current.name : string(body.name, 'name', 200)
-      const status = body.manualStatus === undefined ? current.manual_status : choice(body.manualStatus, 'manualStatus', healthStatuses)
+      const status = body.manualStatus === undefined ? current.status : choice(body.manualStatus, 'manualStatus', healthStatuses)
       const position = body.position === undefined ? current.position : timestamp(body.position, 'position')
-      const token = id()
-      const replay = await mutate(db, stmt(db, 'UPDATE components SET name=?, manual_status=?, position=?, updated_at=?, version=version+1, mutation_key=? WHERE id=? AND version=?', name,status,position,now,token,recordId,version(body)), [audit(db,user,'update','component',recordId,{name,status,position},{table:'components',token})], receipt, recordId, Number(body.version)+1, 'SELECT 1 FROM components WHERE id=? AND mutation_key=?', [recordId,token])
-      if (replay) return replayReceipt(db, receipt!, replay)
+      const replay = await storage.components.update({ id: recordId, name, status, position, version: version(body), now, actorEmail: user.email, receipt })
+      if (replay) return replayReceipt(storage, receipt!, replay)
       return json({ id:recordId,name,manualStatus:status,position,version:Number(body.version)+1 })
     }
   }
@@ -480,53 +396,45 @@ async function api(request: Request, env: Env, user: User, path: string, receipt
       const impact = choice(body.impact ?? 'minor', 'impact', impacts)
       const message = string(body.body, 'body')
       const ids = componentIds(body.componentIds ?? [])
-      await validateComponents(db, ids)
-      const replay = await commitMutation(db, [
-        stmt(db,'INSERT INTO incidents (id,title,status,impact,draft,created_at,updated_at) VALUES (?,?,?,?,1,?,?)',incidentId,title,'investigating',impact,now,now),
-        stmt(db,'INSERT INTO incident_updates (id,incident_id,body,status,posted_at) VALUES (?,?,?,?,?)',id(),incidentId,message,'investigating',now),
-        ...links(db,'incident_components','incident_id',incidentId,ids),audit(db,user,'create','incident',incidentId,{title,impact})
-      ], receipt, incidentId, 1, 201, 'SELECT 1 FROM incidents WHERE id=?', [incidentId])
-      if (replay) return replayReceipt(db, receipt!, replay)
+      if (!await storage.records.componentsExist(ids)) bad('Unknown component')
+      const replay = await storage.records.createIncident({ id: incidentId, title, impact, status: 'investigating', draft: true, body: message, componentIds: ids, now, actorEmail: user.email, receipt, includeAlias: false })
+      if (replay) return replayReceipt(storage, receipt!, replay)
       return json({ id:incidentId,title,impact,status:'investigating',draft:true,componentIds:ids,version:1 },201)
     }
     if (recordId && (method === 'PATCH' || method === 'POST')) {
-      const current = await stmt(db,'SELECT * FROM incidents WHERE id=?',recordId).first<Row>()
+      const current = await storage.records.getIncident(recordId)
       if (!current) throw new HttpError(404,'Incident not found')
-      const token = id()
-      let title = current.title, impact = current.impact, status = current.status, draft = current.draft, resolved = current.resolved_at
+      let { title, impact, status, draft, resolvedAt } = current
       let ids: string[] | undefined
-      const extra: D1PreparedStatement[] = []
-      let event = 'update'
+      let openingBody: string | undefined
+      let updateBody: string | undefined
+      let event: 'update' | 'publish' | 'timeline_update' = 'update'
       if (method === 'POST' && action === 'publish') {
         if (!draft) throw new HttpError(409,'Incident already published')
         draft = 0
         event = 'publish'
       } else if (method === 'POST' && action === 'updates') {
-        const message = string(body.body,'body')
+        updateBody = string(body.body,'body')
         status = choice(body.status,'status',incidentStatuses)
-        resolved = status === 'resolved' ? now : null
+        resolvedAt = status === 'resolved' ? now : null
         event = 'timeline_update'
-        extra.push(stmt(db,'INSERT INTO incident_updates (id,incident_id,body,status,posted_at) SELECT ?,?,?,?,? WHERE EXISTS (SELECT 1 FROM incidents WHERE id=? AND mutation_key=?)',id(),recordId,message,status,now,recordId,token))
       } else if (method === 'PATCH' && !action) {
         if (body.title !== undefined) title = string(body.title,'title',200)
         if (body.impact !== undefined) impact = choice(body.impact,'impact',impacts)
         if (body.body !== undefined) {
           if (!draft) throw new HttpError(409, 'Only draft opening messages can be edited')
-          const opening = string(body.body, 'body')
-          extra.push(stmt(db, `UPDATE incident_updates SET body=?
-            WHERE id=(SELECT id FROM incident_updates WHERE incident_id=? ORDER BY rowid LIMIT 1)
-            AND EXISTS (SELECT 1 FROM incidents WHERE id=? AND mutation_key=? AND draft=1)`,
-          opening, recordId, recordId, token))
+          openingBody = string(body.body, 'body')
         }
-        if (body.componentIds !== undefined) { ids = componentIds(body.componentIds); await validateComponents(db,ids) }
+        if (body.componentIds !== undefined) {
+          ids = componentIds(body.componentIds)
+          if (!await storage.records.componentsExist(ids)) bad('Unknown component')
+        }
       } else throw new HttpError(404,'Not found')
-      if (ids) {
-        extra.push(stmt(db,`DELETE FROM incident_components WHERE incident_id=? AND NOT EXISTS (SELECT 1 FROM json_each(?) WHERE value=incident_components.component_id) AND EXISTS (SELECT 1 FROM incidents WHERE id=? AND mutation_key=?)`,recordId,JSON.stringify(ids),recordId,token))
-        extra.push(...links(db,'incident_components','incident_id',recordId,ids,'incidents',token))
-      }
-      extra.push(audit(db,user,event,'incident',recordId,{title,status,impact},{table:'incidents',token}))
-      const replay = await mutate(db,stmt(db,'UPDATE incidents SET title=?,impact=?,status=?,draft=?,resolved_at=?,updated_at=?,version=version+1,mutation_key=? WHERE id=? AND version=?',title,impact,status,draft,resolved,now,token,recordId,version(body)),extra,receipt,recordId,Number(body.version)+1,'SELECT 1 FROM incidents WHERE id=? AND mutation_key=?',[recordId,token])
-      if (replay) return replayReceipt(db, receipt!, replay)
+      const replay = await storage.records.updateIncident({
+        id: recordId, title, impact, status, draft, resolvedAt, now, actorEmail: user.email,
+        version: version(body), receipt, event, componentIds: ids, openingBody, updateBody,
+      })
+      if (replay) return replayReceipt(storage, receipt!, replay)
       return json({id:recordId,version:Number(body.version)+1})
     }
   }
@@ -538,18 +446,17 @@ async function api(request: Request, env: Env, user: User, path: string, receipt
       const starts = timestamp(body.startsAt,'startsAt'), ends = timestamp(body.endsAt,'endsAt')
       if (ends <= starts) bad('End must be after start')
       const ids = componentIds(body.componentIds ?? [])
-      await validateComponents(db,ids)
-      const replay = await commitMutation(db,[stmt(db,'INSERT INTO maintenance (id,name,description,starts_at,ends_at,created_at,updated_at) VALUES (?,?,?,?,?,?,?)',maintenanceId,name,description,starts,ends,now,now),...links(db,'maintenance_components','maintenance_id',maintenanceId,ids),audit(db,user,'create','maintenance',maintenanceId,{name,startsAt:starts,endsAt:ends})],receipt,maintenanceId,1,201,'SELECT 1 FROM maintenance WHERE id=?',[maintenanceId])
-      if (replay) return replayReceipt(db, receipt!, replay)
+      if (!await storage.records.componentsExist(ids)) bad('Unknown component')
+      const replay = await storage.records.createMaintenance({ id: maintenanceId, name, description, startsAt: starts, endsAt: ends, componentIds: ids, now, actorEmail: user.email, receipt })
+      if (replay) return replayReceipt(storage, receipt!, replay)
       return json({id:maintenanceId,name,description,startsAt:starts,endsAt:ends,componentIds:ids,version:1},201)
     }
     if (recordId && (method === 'PATCH' || method === 'POST')) {
-      const current = await stmt(db,'SELECT * FROM maintenance WHERE id=?',recordId).first<Row>()
+      const current = await storage.records.getMaintenance(recordId)
       if (!current) throw new HttpError(404,'Maintenance not found')
-      const token = id()
-      let name = current.name, description = current.description, starts = Number(current.starts_at), ends = Number(current.ends_at), cancelled = current.cancelled
+      let { name, description, startsAt: starts, endsAt: ends, cancelled } = current
       let ids: string[] | undefined
-      let event = 'update'
+      let event: 'update' | 'cancel' | 'end' = 'update'
       if (method === 'POST' && action === 'cancel') {
         if (cancelled || starts <= now) throw new HttpError(409,'Only upcoming windows can be cancelled')
         cancelled = 1; event = 'cancel'
@@ -562,17 +469,14 @@ async function api(request: Request, env: Env, user: User, path: string, receipt
         if (body.description !== undefined) description = body.description === '' ? '' : string(body.description,'description')
         if (body.startsAt !== undefined) starts = timestamp(body.startsAt,'startsAt')
         if (body.endsAt !== undefined) ends = timestamp(body.endsAt,'endsAt')
-        if (body.componentIds !== undefined) { ids = componentIds(body.componentIds); await validateComponents(db,ids) }
+        if (body.componentIds !== undefined) {
+          ids = componentIds(body.componentIds)
+          if (!await storage.records.componentsExist(ids)) bad('Unknown component')
+        }
       } else throw new HttpError(404,'Not found')
       if (ends <= starts) bad('End must be after start')
-      const extra: D1PreparedStatement[] = []
-      if (ids) {
-        extra.push(stmt(db,`DELETE FROM maintenance_components WHERE maintenance_id=? AND NOT EXISTS (SELECT 1 FROM json_each(?) WHERE value=maintenance_components.component_id) AND EXISTS (SELECT 1 FROM maintenance WHERE id=? AND mutation_key=?)`,recordId,JSON.stringify(ids),recordId,token))
-        extra.push(...links(db,'maintenance_components','maintenance_id',recordId,ids,'maintenance',token))
-      }
-      extra.push(audit(db,user,event,'maintenance',recordId,{name,startsAt:starts,endsAt:ends},{table:'maintenance',token}))
-      const replay = await mutate(db,stmt(db,'UPDATE maintenance SET name=?,description=?,starts_at=?,ends_at=?,cancelled=?,updated_at=?,version=version+1,mutation_key=? WHERE id=? AND version=?',name,description,starts,ends,cancelled,now,token,recordId,version(body)),extra,receipt,recordId,Number(body.version)+1,'SELECT 1 FROM maintenance WHERE id=? AND mutation_key=?',[recordId,token])
-      if (replay) return replayReceipt(db, receipt!, replay)
+      const replay = await storage.records.updateMaintenance({ id: recordId, name, description, startsAt: starts, endsAt: ends, cancelled, componentIds: ids, event, version: version(body), now, actorEmail: user.email, receipt })
+      if (replay) return replayReceipt(storage, receipt!, replay)
       return json({id:recordId,version:Number(body.version)+1})
     }
   }
@@ -580,7 +484,7 @@ async function api(request: Request, env: Env, user: User, path: string, receipt
   if (resource === 'checks' && method === 'PUT' && recordId && action === 'advanced') {
     if (Object.keys(body).some(key => key !== 'version' && key !== 'advancedConfig') || !Object.hasOwn(body, 'advancedConfig')) return bad('Invalid advanced check settings')
     const submittedVersion = version(body)
-    const current = await stmt(db, 'SELECT c.endpoint_id AS endpointId, c.expected_status AS expectedStatus, c.config_version AS version, c.advanced_config AS advancedConfig, g.component_id AS gatusComponent FROM http_checks c LEFT JOIN gatus_sources g ON g.component_id=c.component_id WHERE c.id=?', recordId).first<{ endpointId:string; expectedStatus:number; version:number; advancedConfig:string | null; gatusComponent:string | null }>()
+    const current = await storage.monitors.configuration(recordId)
     if (!current) throw new HttpError(404, 'Check not found')
     if (current.gatusComponent) throw new HttpError(403, 'Gatus-managed component is read-only')
     if (current.version !== submittedVersion) throw new HttpError(409, 'This record changed. Reload and try again.')
@@ -591,79 +495,51 @@ async function api(request: Request, env: Env, user: User, path: string, receipt
     if (serialized !== null && current.advancedConfig !== null) {
       try { unchanged = stableJson(candidate) === stableJson(JSON.parse(current.advancedConfig)) } catch { unchanged = false }
     }
-    if (unchanged) {
-      const replay = await commitMutation(db, [], receipt, recordId, submittedVersion, 200, 'SELECT 1 FROM http_checks WHERE id=? AND config_version=?', [recordId, submittedVersion])
-      if (replay) return replayReceipt(db, receipt!, replay)
-      return json({ id:recordId, version:submittedVersion })
-    }
-    const token = id()
-    const replay = await mutate(db, stmt(db, 'UPDATE http_checks SET advanced_config=?, mutation_key=? WHERE id=? AND config_version=?', serialized, token, recordId, submittedVersion), [audit(db,user,'update','check',recordId,{version:submittedVersion+1},{table:'http_checks',token})],receipt,recordId,submittedVersion+1,'SELECT 1 FROM http_checks WHERE id=? AND mutation_key=?',[recordId,token])
-    if (replay) return replayReceipt(db, receipt!, replay)
-    return json({ id:recordId, version:submittedVersion+1 })
+    const replay = await storage.monitors.updateAdvanced({ id: recordId, version: submittedVersion, advancedConfig: serialized, unchanged, actorEmail: user.email, receipt })
+    if (replay) return replayReceipt(storage, receipt!, replay)
+    return json({ id:recordId, version: unchanged ? submittedVersion : submittedVersion + 1 })
   }
 
   if (resource === 'checks' && (method === 'POST' && !recordId || method === 'PATCH' && recordId && !action)) {
     const componentId = string(body.componentId, 'componentId', 100)
-    if (await stmt(db, 'SELECT component_id FROM gatus_sources WHERE component_id=?', componentId).first()) throw new HttpError(403, 'Gatus-managed component is read-only')
-    if (recordId && await stmt(db, 'SELECT c.id FROM http_checks c JOIN gatus_sources g ON g.component_id=c.component_id WHERE c.id=?', recordId).first()) throw new HttpError(403, 'Gatus-managed component is read-only')
+    if (await storage.monitors.isGatusComponent(componentId)) throw new HttpError(403, 'Gatus-managed component is read-only')
+    if (recordId && await storage.monitors.isGatusCheck(recordId)) throw new HttpError(403, 'Gatus-managed component is read-only')
     const endpointId = string(body.endpointId, 'endpointId', 100)
     if (!approvedEndpoints(env).some(endpoint => endpoint.id === endpointId)) bad('Unknown approved endpoint')
     if (recordId) {
-      const existing = await stmt(db, 'SELECT endpoint_id, advanced_config FROM http_checks WHERE id=?', recordId).first<{ endpoint_id: string; advanced_config: string | null }>()
-      if (existing && existing.endpoint_id !== endpointId && existing.advanced_config) {
+      const existing = await storage.monitors.configuration(recordId)
+      if (existing && existing.endpointId !== endpointId && existing.advancedConfig) {
         let previous: Json
-        try { previous = JSON.parse(existing.advanced_config) as Json } catch { return bad('Check settings are invalid') }
+        try { previous = JSON.parse(existing.advancedConfig) as Json } catch { return bad('Check settings are invalid') }
         if (previous.auth || previous.headers || previous.body !== undefined || previous.vaultHeaders || String(previous.method ?? '').toUpperCase() === 'POST') return bad('Use the monitor editor to change the destination of a custom request')
       }
     }
-    await validateComponents(db, [componentId])
-    if (typeof body.enabled !== 'boolean') bad('Invalid enabled')
-    if (body.intervalMinutes !== 1 && body.intervalMinutes !== 5) bad('Invalid intervalMinutes')
+    if (!await storage.records.componentsExist([componentId])) bad('Unknown component')
+    const enabled = body.enabled
+    const intervalMinutes = body.intervalMinutes
+    if (typeof enabled !== 'boolean') return bad('Invalid enabled')
+    if (intervalMinutes !== 1 && intervalMinutes !== 5) return bad('Invalid intervalMinutes')
     if (!Number.isInteger(body.expectedStatus) || Number(body.expectedStatus) < 100 || Number(body.expectedStatus) > 599) bad('Invalid expectedStatus')
-    if (method === 'POST') {
-      const checkId = id()
-      const replay = await commitMutation(db,[stmt(db, 'INSERT INTO http_checks (id,component_id,endpoint_id,enabled,interval_minutes,expected_status,config_version) VALUES (?,?,?,?,?,?,1)',checkId,componentId,endpointId,body.enabled ? 1 : 0,body.intervalMinutes,body.expectedStatus),audit(db,user,'create','check',checkId,{componentId,enabled:body.enabled,intervalMinutes:body.intervalMinutes,expectedStatus:body.expectedStatus})],receipt,checkId,1,201,'SELECT 1 FROM http_checks WHERE id=?',[checkId])
-      if (replay) return replayReceipt(db, receipt!, replay)
-      return json({id:checkId,version:1},201)
-    }
-    const token = id(), submittedVersion = version(body)
-    // Actions belong to checks, so a move must not silently retarget one.
-    // Notification links belong to monitors and are transferred by triggers.
-    let replay: Receipt | null
-    try {
-      replay = await mutate(db,stmt(db,'UPDATE http_checks SET component_id=?,endpoint_id=?,enabled=?,interval_minutes=?,expected_status=?,config_version=config_version+1,last_scheduled_at=NULL,last_result_at=NULL,last_status=NULL,mutation_key=? WHERE id=? AND config_version=? AND (component_id=? OR (NOT EXISTS (SELECT 1 FROM worker_action_checks WHERE check_id=http_checks.id) AND NOT EXISTS (SELECT 1 FROM monitor_action_links WHERE component_id=http_checks.component_id)))',componentId,endpointId,body.enabled ? 1 : 0,body.intervalMinutes,body.expectedStatus,token,recordId,submittedVersion,componentId),[audit(db,user,'update','check',recordId,{componentId,enabled:body.enabled,intervalMinutes:body.intervalMinutes,expectedStatus:body.expectedStatus},{table:'http_checks',token})],receipt,recordId,submittedVersion+1,'SELECT 1 FROM http_checks WHERE id=? AND mutation_key=?',[recordId,token])
-    } catch (error) {
-      if (error instanceof HttpError && error.status === 409 && error.message === 'This record changed. Reload and try again.') {
-        const linked = await stmt(db, `SELECT 1 AS present FROM http_checks h WHERE h.id=? AND h.config_version=? AND h.component_id<>? AND
-          (EXISTS (SELECT 1 FROM worker_action_checks WHERE check_id=h.id) OR EXISTS (SELECT 1 FROM monitor_action_links WHERE component_id=h.component_id))`,recordId,submittedVersion,componentId).first()
-        if (linked) throw new HttpError(409,'Unlink actions before moving this check to another monitor.')
-      }
-      throw error
-    }
-    if (replay) return replayReceipt(db, receipt!, replay)
-    return json({id:recordId,version:submittedVersion+1})
+    const checkId = recordId ?? id()
+    const input: MonitorMutation = { id: checkId, componentId, endpointId, enabled, intervalMinutes, expectedStatus: Number(body.expectedStatus), actorEmail: user.email, receipt }
+    const submittedVersion = recordId ? version(body) : 0
+    const replay = recordId ? await storage.monitors.update({ ...input, version: submittedVersion }) : await storage.monitors.create(input)
+    if (replay) return replayReceipt(storage, receipt!, replay)
+    return json({ id:checkId, version:submittedVersion + 1 }, recordId ? 200 : 201)
   }
 
   if (resource === 'users' && method === 'PATCH' && recordId && !action) {
     const role = choice(body.role,'role',['viewer','operator','admin'])
     if (recordId === user.id && role !== 'admin') throw new HttpError(409,'An admin cannot remove their own admin role')
-    const token = id()
-    // Check the actor and the administrator count in the same transaction as
-    // the update. Concurrent administrators must not demote each other and
-    // leave the board without an administrator.
-    const replay = await mutate(db,stmt(db,`UPDATE users SET role=?,version=version+1,mutation_key=?
-      WHERE id=? AND version=?
-      AND EXISTS (SELECT 1 FROM users actor WHERE actor.id=? AND actor.role='admin' AND actor.version=?)
-      AND (?='admin' OR role<>'admin' OR (SELECT COUNT(*) FROM users WHERE role='admin')>1)`,
-    role,token,recordId,version(body),user.id,user.version,role),[audit(db,user,'update','user',recordId,{role},{table:'users',token})],receipt,recordId,Number(body.version)+1,'SELECT 1 FROM users WHERE id=? AND mutation_key=?',[recordId,token])
-    if (replay) return replayReceipt(db, receipt!, replay)
+    const replay = await storage.identities.updateRole({ id: recordId, role, version: version(body), actor: user, receipt })
+    if (replay) return replayReceipt(storage, receipt!, replay)
     return json({id:recordId,role,version:Number(body.version)+1})
   }
   throw new HttpError(404, 'Not found')
 }
 
 async function bspApi(request: Request, env: Env, user: User, path: string, receipt: ReceiptContext | null = null): Promise<Response> {
-  const db = env.DB
+  const storage = resolveStorage(env)
   const method = request.method
   const route = path.slice('/api/v1/bsp'.length)
   if (route === '/admin/static-mirror' || route === '/admin/static-mirror/check' || route === '/admin/static-mirror/test') {
@@ -684,14 +560,11 @@ async function bspApi(request: Request, env: Env, user: User, path: string, rece
         const settings = { enabled: body.enabled, intervalSeconds: Number(body.intervalSeconds) }
         // D1 and R2 do not share a transaction. Record and authorize the attempt before
         // touching R2, and record its completion separately after the write succeeds.
-        const attempt = await stmt(db, `INSERT INTO audit_events (id,actor_email,action,entity_type,entity_id,created_at,details)
-          SELECT ?,?,'update_attempt','static_mirror','fallback',?,? FROM users
-          WHERE id=? AND role='admin' AND version=? AND email=?`,
-          id(), user.email, Date.now(), JSON.stringify({ enabled: settings.enabled }), user.id, user.version, user.email).run()
-        if (!attempt.meta.changes) throw new HttpError(403, 'Identity changed; refresh and try again')
+        const attempt = await storage.auxiliary.beginFallbackUpdate(user, settings.enabled)
+        if (!attempt) throw new HttpError(403, 'Identity changed; refresh and try again')
         await saveFallback(bucket, settings, body.settingsRevision)
         try {
-          await audit(db, user, 'update', 'static_mirror', 'fallback', { enabled: settings.enabled }).run()
+          await storage.auxiliary.finishFallbackUpdate(user.email, settings.enabled)
         } catch {
           // The attempt is durable, while the R2 update has already completed.
           console.error(JSON.stringify({ event: 'static_fallback_audit_completion_failed' }))
@@ -710,14 +583,14 @@ async function bspApi(request: Request, env: Env, user: User, path: string, rece
   }
   if (route.startsWith('/admin/delivery-history/')) {
     requireRole(user, 'admin')
-    if (!await deliveryHistoryAvailable(db)) throw new HttpError(503, 'Delivery history is unavailable')
+    if (!await storage.history.available()) throw new HttpError(503, 'Delivery history is unavailable')
     return deliveryHistoryApi(request, env, user, route)
   }
   if (route === '/admin/actions' || route.startsWith('/admin/actions/')) {
     const preview = await fallbackPreviewRead(env, user, request, route)
     if (preview) return preview
     requireRole(user, 'admin')
-    if (env.ACTIONS_READY !== 'true' || !actionEndpoints(env.ACTION_ENDPOINTS).size || !await vaultKeyReady(db, env.VAULT_ENCRYPTION_KEY)) throw new HttpError(503, 'Actions are unavailable')
+    if (env.ACTIONS_READY !== 'true' || !actionEndpoints(env.ACTION_ENDPOINTS).size || !await vaultKeyReadyFor(storage.vault, env.VAULT_ENCRYPTION_KEY)) throw new HttpError(503, 'Actions are unavailable')
     try { return await actionApi(request, env as unknown as ActionEnvironment, user, route) }
     catch (error) {
       if (error instanceof ActionError || error instanceof ReceiptError) throw error
@@ -728,14 +601,11 @@ async function bspApi(request: Request, env: Env, user: User, path: string, rece
   if (route === '/admin/monitor-alert-channels' && method === 'GET') {
     requireRole(user, 'admin')
     if (!await notificationsReady(env)) throw new HttpError(503, 'Notifications are unavailable')
-    const channels = await db.prepare(`SELECT c.id,c.name,c.channel_type AS type,c.enabled,c.version,c.endpoint_id,c.endpoint_fingerprint,
-      c.recipient_id,c.email_fingerprint,vs.id AS secret_present FROM notification_channels c
-      LEFT JOIN vault_secrets vs ON vs.id=c.secret_id AND vs.vault_id=c.vault_id AND vs.type='value' ORDER BY c.name,c.id`)
-      .all<{id:string;name:string;type:'email'|'webhook';enabled:number;endpoint_id:string;endpoint_fingerprint:string;recipient_id:string|null;email_fingerprint:string|null;secret_present:number|null;version:number}>()
+    const channels = await storage.auxiliary.alertChannels()
     const webhookReady = channelEndpoints(env.CHANNEL_ENDPOINTS)
-    const vaultAvailable = webhookReady.size > 0 && await vaultKeyReady(db, env.VAULT_ENCRYPTION_KEY)
+    const vaultAvailable = webhookReady.size > 0 && await vaultKeyReadyFor(storage.vault, env.VAULT_ENCRYPTION_KEY)
     const recipients = emailDestinations(env.EMAIL_DESTINATIONS)
-    return json(await Promise.all(channels.results.map(async channel => {
+    return json(await Promise.all(channels.map(async channel => {
       let available = false
       if (channel.type === 'email' && emailReady(env) && env.EMAIL_FROM && channel.recipient_id) {
         const recipient = recipients.get(channel.recipient_id)
@@ -743,7 +613,7 @@ async function bspApi(request: Request, env: Env, user: User, path: string, rece
       } else if (channel.type === 'webhook' && vaultAvailable && channel.secret_present !== null) {
         const endpoint = webhookReady.get(channel.endpoint_id)
         if (endpoint && await endpointFingerprint(endpoint) === channel.endpoint_fingerprint) {
-          const token = await resolveChannelCredential(db, env.VAULT_ENCRYPTION_KEY, channel.id, channel.version)
+          const token = (await storage.credentials.channel(env.VAULT_ENCRYPTION_KEY, channel.id, channel.version))?.value
           available = !!token && token.length <= 4096 && /^[A-Za-z0-9._~+/-]+=*$/.test(token)
         }
       }
@@ -762,7 +632,7 @@ async function bspApi(request: Request, env: Env, user: User, path: string, rece
   }
   if (route === '/admin/vaults' || route.startsWith('/admin/vaults/')) {
     requireRole(user, 'admin')
-    try { return await vaultApi(request, db, env.VAULT_ENCRYPTION_KEY, user, route) }
+    try { return await vaultApiForStorage(request, storage.vault, env.VAULT_ENCRYPTION_KEY, user, route) }
     catch (error) {
       if (error instanceof VaultError || error instanceof ReceiptError) throw error
       if (error instanceof Error && error.message.includes('NOT NULL constraint failed: audit_events.details')) throw new HttpError(403, 'Identity changed; refresh and try again')
@@ -773,13 +643,12 @@ async function bspApi(request: Request, env: Env, user: User, path: string, rece
   }
   if (route === '/admin/audit-log' && method === 'GET') {
     requireRole(user, 'admin')
-    return auditPage(db, request)
+    return auditPage(storage, request)
   }
-  const aliasRows = await db.prepare('SELECT alias, entity_type, entity_id FROM entity_aliases').all<{alias:number;entity_type:string;entity_id:string}>()
-  const aliases = aliasRows.results
+  const aliases = await storage.records.aliases()
   const refreshAliases = async () => {
-    const current = await db.prepare('SELECT alias, entity_type, entity_id FROM entity_aliases').all<{alias:number;entity_type:string;entity_id:string}>()
-    for (const row of current.results) {
+    const current = await storage.records.aliases()
+    for (const row of current) {
       if (!aliases.some(existing => existing.alias === row.alias)) aliases.push(row)
     }
   }
@@ -798,7 +667,7 @@ async function bspApi(request: Request, env: Env, user: User, path: string, rece
     return [...new Set(value.map(item => uuidId('component', item)))]
   }
   const incidents = async (admin: boolean) => {
-    const records = await listIncidents(db, admin)
+    const records = await storage.records.incidents(admin)
     await refreshAliases()
     return records.map(record => ({
     ...record,
@@ -816,7 +685,7 @@ async function bspApi(request: Request, env: Env, user: User, path: string, rece
     }))
   }
   const maintenance = async (admin: boolean) => {
-    const records = await listMaintenance(db, admin)
+    const records = await storage.records.maintenance(admin, Date.now())
     await refreshAliases()
     return records.map(record => ({
     ...record,
@@ -832,18 +701,17 @@ async function bspApi(request: Request, env: Env, user: User, path: string, rece
     }))
   }
   const monitors = async (admin = false) => {
-    const [activeIncidents, windows] = await Promise.all([listIncidents(db, false), listMaintenance(db, false)])
-    const components = await listComponents(db, activeIncidents, windows, env)
+    const [activeIncidents, windows] = await Promise.all([storage.records.incidents(false), storage.records.maintenance(false, Date.now())])
+    const components = await listComponents(storage, activeIncidents, windows, env)
     await refreshAliases()
     const endpoints = admin ? parseEndpoints(env.ENDPOINTS, env.OAUTH2_PROVIDERS) : new Map()
     const alertLinks = admin && user.role === 'admin'
-      ? (await db.prepare('SELECT component_id,channel_id FROM monitor_notification_channels ORDER BY channel_id').all<{component_id:string;channel_id:string}>()).results : []
+      ? await storage.auxiliary.alertLinks() : []
     const dependencyLinks = admin && user.role === 'admin'
-      ? (await db.prepare('SELECT dependent_id,depends_on_id FROM monitor_dependencies ORDER BY depends_on_id').all<{dependent_id:string;depends_on_id:string}>()).results : []
+      ? await storage.auxiliary.dependencyLinks() : []
     const now = Date.now()
     return Promise.all(components.map(async component => {
-      const check = admin && component.source !== 'gatus' ? await stmt(db, 'SELECT endpoint_id, interval_minutes FROM http_checks WHERE component_id=?', component.id)
-        .first<{endpoint_id:string;interval_minutes:number}>() : null
+      const check = admin && component.source !== 'gatus' ? await storage.monitors.checkForComponent(String(component.id)) : null
       const samples = admin && check ? (await checkResults(String(component.id), now - 24 * 3600000)).results : []
       const passed = samples.filter(sample => sample.status === 'up').length
       const responseTrend = Array.from({ length: 24 }, (_, index) => {
@@ -882,15 +750,10 @@ async function bspApi(request: Request, env: Env, user: User, path: string, rece
     }))
   }
   const checkResults = async (component: string, start: number) => {
-    const check = await stmt(db, `SELECT c.endpoint_id, c.enabled, r.fingerprint FROM http_checks c
-      LEFT JOIN endpoint_registry r ON r.endpoint_id = c.endpoint_id WHERE c.component_id = ?`, component)
-      .first<{endpoint_id:string;enabled:number;fingerprint:string | null}>()
+    const check = await storage.records.componentCheck(component)
     const configured = check ? parseEndpoints(env.ENDPOINTS, env.OAUTH2_PROVIDERS).get(check.endpoint_id) : undefined
     const matches = check?.enabled && check.fingerprint && configured && await endpointFingerprint(configured) === check.fingerprint
-    return matches ? await stmt(db, `SELECT r.completed_at, COALESCE(r.effective_status, r.status) AS status, r.http_status, r.latency_ms FROM http_check_results r
-      JOIN http_checks c ON c.id = r.check_id AND c.config_version = r.config_version
-      JOIN endpoint_registry registry ON registry.endpoint_id = c.endpoint_id
-      WHERE c.component_id = ? AND c.enabled = 1 AND registry.fingerprint = ? AND r.completed_at >= ? ORDER BY r.completed_at`, component, check!.fingerprint, start).all<{completed_at:number;status:string;http_status:number | null;latency_ms:number}>() : { results: [] }
+    return { results: matches ? await storage.records.checkHistory(component, check!.fingerprint!, start) : [] }
   }
   if (route === '/admin/monitors/test' && method === 'POST') {
     requireRole(user, 'admin')
@@ -905,10 +768,11 @@ async function bspApi(request: Request, env: Env, user: User, path: string, rece
     if (hasCredentials) await validateMonitorAuth(env, config, endpointId)
     let same = false
     if (typeof body.checkId === 'string' && Number.isSafeInteger(body.checkVersion)) {
-      const saved = await stmt(db, 'SELECT endpoint_id,expected_status,advanced_config FROM http_checks WHERE id=? AND config_version=?', body.checkId, body.checkVersion).first<{endpoint_id:string;expected_status:number;advanced_config:string | null}>()
+      const candidate = await storage.monitors.configuration(body.checkId)
+      const saved = candidate?.version === body.checkVersion ? candidate : null
       try {
-        if (saved && saved.endpoint_id === endpointId && saved.expected_status === body.expectedStatus) {
-          const stored: unknown = saved.advanced_config === null ? { timeoutMs: 5000, attempts: 1 } : JSON.parse(saved.advanced_config)
+        if (saved && saved.endpointId === endpointId && saved.expectedStatus === body.expectedStatus) {
+          const stored: unknown = saved.advancedConfig === null ? { timeoutMs: 5000, attempts: 1 } : JSON.parse(saved.advancedConfig)
           if (stored && typeof stored === 'object' && !Array.isArray(stored) && parsePersistedHttpConfig(stored, endpointId, 'validation', Number(body.expectedStatus)) && config) {
             same = stableJson(effectiveTestConfig(stored as Json)) === stableJson(effectiveTestConfig(config))
           }
@@ -934,9 +798,8 @@ async function bspApi(request: Request, env: Env, user: User, path: string, rece
     const creating = method === 'POST'
     const tags = body.tags === undefined ? (creating ? '[]' : null) : serializeMonitorTags(body.tags)
     const componentId = creating ? id() : uuidId('component', route.split('/').at(-1))
-    if (!creating && await stmt(db, 'SELECT component_id FROM gatus_sources WHERE component_id=?', componentId).first()) throw new HttpError(403, 'Gatus-managed component is read-only')
+    if (!creating && await storage.monitors.isGatusComponent(componentId)) throw new HttpError(403, 'Gatus-managed component is read-only')
     const componentVersion = creating ? 0 : version(body)
-    const token = id()
     let channelIds: string[] | undefined
     let expectedChannelIds: string[] | undefined
     const channelArray = (value: unknown): string[] => {
@@ -959,7 +822,6 @@ async function bspApi(request: Request, env: Env, user: User, path: string, rece
       if (dependencyIds.includes(componentId)) return bad('A monitor cannot depend on itself')
     }
     const check = body.check
-    type StoredCheck = { id: string; endpoint_id: string; enabled: number; interval_minutes: number; expected_status: number; config_version: number; advanced_config: string | null }
     let current: StoredCheck | null = null
     let checkData: { id: string; endpointId: string; enabled: boolean; intervalMinutes: number; expectedStatus: number; advancedConfig: string | null; changed: boolean } | null = null
     if (check !== undefined) {
@@ -973,63 +835,23 @@ async function bspApi(request: Request, env: Env, user: User, path: string, rece
       const advanced = input.advancedConfig ?? null
       const serialized = serializeAdvancedConfig(env, advanced, endpointId, Number(input.expectedStatus))
       await validateMonitorAuth(env, advanced, endpointId)
-      current = creating ? null : await stmt(db, 'SELECT * FROM http_checks WHERE component_id=?', componentId).first<StoredCheck>()
+      current = creating ? null : await storage.monitors.checkForComponent(componentId)
       if (current && (input.id !== current.id || input.version !== current.config_version)) throw new HttpError(409, 'This check changed. Reload and try again.')
       if (!current && (input.id !== undefined || input.version !== undefined)) throw new HttpError(409, 'This check changed. Reload and try again.')
       const changed = !current || current.endpoint_id !== endpointId || Boolean(current.enabled) !== input.enabled || current.interval_minutes !== input.intervalMinutes || current.expected_status !== input.expectedStatus || current.advanced_config !== serialized
       checkData = { id: current?.id ?? id(), endpointId, enabled: input.enabled, intervalMinutes: Number(input.intervalMinutes), expectedStatus: Number(input.expectedStatus), advancedConfig: serialized, changed }
     }
-    const checkGuard = checkData ? current ? ' AND EXISTS (SELECT 1 FROM http_checks WHERE id=? AND config_version=?)' : ' AND NOT EXISTS (SELECT 1 FROM http_checks WHERE component_id=?)' : ''
-    const guardValues = checkData ? current ? [current.id, current.config_version] : [componentId] : []
-    const selectedJson = channelIds === undefined ? null : JSON.stringify(channelIds)
-    const expectedJson = expectedChannelIds === undefined ? null : JSON.stringify(expectedChannelIds)
-    const channelGuard = channelIds === undefined ? '' : ` AND EXISTS (SELECT 1 FROM users WHERE id=? AND role='admin' AND version=?)
-      AND (SELECT COUNT(*) FROM notification_channels WHERE id IN (SELECT value FROM json_each(?)))=?`
-    const channelGuardValues = channelIds === undefined ? [] : [user.id, user.version, selectedJson, channelIds.length]
-    const dependencyGuard = dependencyIds === undefined ? '' : ` AND EXISTS (SELECT 1 FROM users WHERE id=? AND role='admin' AND version=?)`
-    const dependencyGuardValues = dependencyIds === undefined ? [] : [user.id, user.version]
-    const snapshotGuard = expectedChannelIds === undefined ? '' : ` AND NOT EXISTS (SELECT 1 FROM monitor_notification_channels WHERE component_id=components.id AND channel_id NOT IN (SELECT value FROM json_each(?)))
-      AND NOT EXISTS (SELECT 1 FROM json_each(?) WHERE value NOT IN (SELECT channel_id FROM monitor_notification_channels WHERE component_id=components.id))`
-    const snapshotValues = expectedChannelIds === undefined ? [] : [expectedJson, expectedJson]
-    const operations: D1PreparedStatement[] = [
-      db.prepare('DELETE FROM mutation_receipts WHERE rowid IN (SELECT rowid FROM mutation_receipts WHERE expires_at<=? LIMIT 100)').bind(Date.now()),
-      receiptClaim(db, receipt, token),
-    ]
-    if (creating) operations.push(stmt(db, `INSERT INTO components (id,name,position,manual_status,updated_at,mutation_key,tags) SELECT ?,?,?,?,?,?,? WHERE 1=1${channelGuard}${dependencyGuard}`, componentId, name, position, manualStatus, Date.now(), token, tags, ...channelGuardValues, ...dependencyGuardValues))
-    else operations.push(stmt(db, `UPDATE components SET name=?,manual_status=?,position=?,updated_at=?,version=version+1,mutation_key=?,tags=COALESCE(?,tags) WHERE id=? AND version=? AND NOT EXISTS (SELECT 1 FROM gatus_sources WHERE component_id=components.id)${checkGuard}${channelGuard}${dependencyGuard}${snapshotGuard}`, name, manualStatus, position, Date.now(), token, tags, componentId, componentVersion, ...guardValues, ...channelGuardValues, ...dependencyGuardValues, ...snapshotValues))
-    if (checkData && checkData.changed) {
-      if (!current) operations.push(stmt(db, `INSERT INTO http_checks (id,component_id,endpoint_id,enabled,interval_minutes,expected_status,advanced_config) SELECT ?,?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM components WHERE id=? AND mutation_key=?)`, checkData.id, componentId, checkData.endpointId, checkData.enabled ? 1 : 0, checkData.intervalMinutes, checkData.expectedStatus, checkData.advancedConfig, componentId, token))
-      // The advanced-config trigger increments when its value changes. Increment here only
-      // when it is unchanged and another check field changed, so every edit increments once.
-      else operations.push(stmt(db, `UPDATE http_checks SET endpoint_id=?,enabled=?,interval_minutes=?,expected_status=?,advanced_config=?, config_version=config_version + CASE WHEN advanced_config IS ? THEN 1 ELSE 0 END,last_scheduled_at=NULL,last_result_at=NULL,last_status=NULL,mutation_key=? WHERE id=? AND config_version=? AND EXISTS (SELECT 1 FROM components WHERE id=? AND mutation_key=?)`, checkData.endpointId, checkData.enabled ? 1 : 0, checkData.intervalMinutes, checkData.expectedStatus, checkData.advancedConfig, checkData.advancedConfig, token, current.id, current.config_version, componentId, token))
-      operations.push(audit(db, user, current ? 'update' : 'create', 'check', checkData.id, { componentId, enabled: checkData.enabled, intervalMinutes: checkData.intervalMinutes, expectedStatus: checkData.expectedStatus }, { table: 'components', id: componentId, token }))
-    }
-    if (channelIds !== undefined) {
-      operations.push(stmt(db, `DELETE FROM monitor_notification_channels WHERE component_id=? AND channel_id NOT IN (SELECT value FROM json_each(?)) AND EXISTS (SELECT 1 FROM components WHERE id=? AND mutation_key=?)`, componentId, selectedJson, componentId, token))
-      operations.push(stmt(db, `INSERT OR IGNORE INTO monitor_notification_channels (component_id,channel_id) SELECT ?,value FROM json_each(?) WHERE EXISTS (SELECT 1 FROM components WHERE id=? AND mutation_key=?)`, componentId, selectedJson, componentId, token))
-    }
-    if (dependencyIds !== undefined) {
-      operations.push(stmt(db, `DELETE FROM monitor_dependencies WHERE dependent_id=? AND EXISTS (SELECT 1 FROM components WHERE id=? AND mutation_key=?)`, componentId, componentId, token))
-      for (const dependencyId of dependencyIds) operations.push(stmt(db, `INSERT INTO monitor_dependencies (dependent_id,depends_on_id) SELECT ?,? WHERE EXISTS (SELECT 1 FROM components WHERE id=? AND mutation_key=?)`, componentId, dependencyId, componentId, token))
-    }
-    operations.push(audit(db, user, creating ? 'create' : 'update', 'component', componentId, { name, status: manualStatus, position }, { table: 'components', token }))
-    operations.push(receiptFinish(db, receipt, token, creating ? 201 : 200, componentId, componentVersion + 1, 'SELECT 1 FROM components WHERE id=? AND mutation_key=?', [componentId, token], 'component'))
-    try { await db.batch(operations) } catch (error) {
-      const replay = await findReceipt(db, receipt)
-      if (replay) return json({ id: replay.result_alias, version: replay.result_version }, replay.status)
-      if (error instanceof Error && (error.message.includes('monitor dependency cycle') || error.message.includes('invalid monitor dependency'))) throw new HttpError(400, error.message.includes('cycle') ? 'Dependency cycle' : 'Invalid dependency')
-      if (error instanceof Error && error.message.includes('NOT NULL constraint failed: mutation_receipts.status')) throw new HttpError(409, 'This record changed. Reload and try again.')
-      throw error
-    }
-    const saved = await findReceipt(db, receipt)
-    if (!saved) throw new Error('Missing mutation receipt')
+    const saved = await storage.monitors.saveEditor({
+      componentId, creating, componentVersion, name, manualStatus, position, tags, actor: user, receipt,
+      channelIds, expectedChannelIds, dependencyIds, current, check: checkData,
+    })
     return json({ id: saved.result_alias, version: saved.result_version }, saved.status)
   }
   if (route === '/auth/me' && method === 'GET') return json({ id: user.id, email: user.email, role: user.role, version: user.version, serverTime: Date.now(), ...(isFallbackPreviewViewer(env, user, request) ? { previewActionRuns: true } : {}) })
   if (route === '/capabilities' && method === 'GET') {
-    const vaultAvailable = await vaultKeyReady(db, env.VAULT_ENCRYPTION_KEY)
+    const vaultAvailable = await vaultKeyReadyFor(storage.vault, env.VAULT_ENCRYPTION_KEY)
     const notificationsAvailable = await notificationsReady(env)
-    const historyAvailable = await deliveryHistoryAvailable(db)
+    const historyAvailable = await storage.history.available()
     const actionsAvailable = vaultAvailable && env.ACTIONS_READY === 'true' && actionEndpoints(env.ACTION_ENDPOINTS).size > 0
     return json({ supportedRoutes: ['/admin/', '/admin/monitors', '/admin/incidents', '/admin/maintenance', '/admin/users', '/admin/audit-log', '/admin/system-health', ...(historyAvailable ? ['/admin/delivery-history'] : []), ...(env.BACKUPS && env.BACKUPS_READY === 'true' ? ['/admin/backups'] : []), ...(vaultAvailable ? ['/admin/vault'] : []), ...(notificationsAvailable ? ['/admin/notifications'] : []), ...(actionsAvailable ? ['/admin/actions'] : []), ...(env.FALLBACK_BUCKET && env.FALLBACK_READY === 'true' ? ['/admin/static-fallback'] : [])], vault: vaultAvailable, monitorAuth: vaultAvailable && env.MONITOR_AUTH_READY === 'true', monitorRequest: env.MONITOR_REQUEST_READY === 'true', subscriptions: false, notifications: notificationsAvailable, actions: actionsAvailable, dependencies: true, templates: false, recurringMaintenance: false, retentionDays: 14, monitorModal: env.MONITOR_MODAL === 'upstream' })
   }
@@ -1090,7 +912,7 @@ async function bspApi(request: Request, env: Env, user: User, path: string, rece
   if (method === 'GET') {
     if (resource === 'monitors' && recordId && action === 'history' && parts.length === 3) {
       const component = uuidId('component', recordId)
-      if (await stmt(db, 'SELECT component_id FROM gatus_sources WHERE component_id=?', component).first()) return json({ source: 'gatus', historyAvailable: false, retentionDays: 0, results: [] })
+      if (await storage.monitors.isGatusComponent(component)) return json({ source: 'gatus', historyAvailable: false, retentionDays: 0, results: [] })
       const results = await checkResults(component, Date.now() - 14 * 86400000)
       return json({ retentionDays: 14, results: results.results.map(result => ({ completedAt: result.completed_at, status: result.status, httpStatus: result.http_status, latencyMs: result.latency_ms })) })
     }
@@ -1107,22 +929,16 @@ async function bspApi(request: Request, env: Env, user: User, path: string, rece
     const message = string(body.body, 'body')
     if (typeof body.draft !== 'boolean') bad('Invalid draft')
     const ids = componentUuids(body.monitorIds ?? [])
-    await validateComponents(db, ids)
+    if (!await storage.records.componentsExist(ids)) bad('Unknown component')
     const now = Date.now()
-    const replay = await commitMutation(db, [
-      stmt(db, 'INSERT INTO incidents (id,title,status,impact,draft,created_at,updated_at) VALUES (?,?,?,?,?,?,?)', incidentId,title,status,impact,body.draft ? 1 : 0,now,now),
-      stmt(db, 'INSERT INTO incident_updates (id,incident_id,body,status,posted_at) VALUES (?,?,?,?,?)', id(),incidentId,message,status,now),
-      ...links(db,'incident_components','incident_id',incidentId,ids),
-      audit(db,user,'create','incident',incidentId,{title,impact}),
-      ...(!body.draft ? [audit(db,user,'publish','incident',incidentId,{title,status,impact})] : []),
-    ], receipt, incidentId, 1, 201, "SELECT 1 FROM incidents i JOIN entity_aliases a ON a.entity_id=i.id AND a.entity_type='incident' WHERE i.id=?", [incidentId], 'incident')
-    if (replay) return replayReceipt(db, receipt!, replay)
-    const alias = await stmt(db, 'SELECT alias FROM entity_aliases WHERE entity_type=? AND entity_id=?', 'incident', incidentId).first<{alias:number}>()
-    return json({ id: alias?.alias, version: 1 }, 201)
+    const replay = await storage.records.createIncident({ id: incidentId, title, impact, status, draft: body.draft as boolean, body: message, componentIds: ids, now, actorEmail: user.email, receipt, includeAlias: true })
+    if (replay) return replayReceipt(storage, receipt!, replay)
+    const alias = await storage.records.alias('incident', incidentId)
+    return json({ id: alias ?? undefined, version: 1 }, 201)
   }
   if (resource === 'monitors' && recordId && method !== 'GET') {
     const component = uuidId('component', recordId)
-    if (await stmt(db, 'SELECT component_id FROM gatus_sources WHERE component_id=?', component).first()) throw new HttpError(403, 'Gatus-managed component is read-only')
+    if (await storage.monitors.isGatusComponent(component)) throw new HttpError(403, 'Gatus-managed component is read-only')
   }
   const supported = ['incidents', 'maintenance', 'components', 'checks', 'endpoints', 'users', 'audit']
   if (!resource || !supported.includes(resource)) throw new HttpError(404, 'Not found')
@@ -1160,6 +976,7 @@ async function buildFallbackSnapshot(env: Env, intervalSeconds: number) {
 
 export async function scheduledFallback(env: Env): Promise<void> {
   if (env.FALLBACK_BUCKET && env.FALLBACK_READY === 'true') {
+    resolveStorage(env)
     try { await publishFallback(env.FALLBACK_BUCKET, interval => buildFallbackSnapshot(env, interval), true) }
     catch (error) { if (!(error instanceof FallbackConflictError)) throw error }
   }
@@ -1170,6 +987,7 @@ export default {
     let receipt: ReceiptContext | null = null
     try {
       const url = new URL(request.url)
+      const storage = resolveStorage(env)
       // The shared gateway checks preview identity before choosing a release.
       // This check must not create or update a user in the shared database.
       if (url.pathname === '/api/v1/auth/preview-verify') {
@@ -1195,7 +1013,7 @@ export default {
         } else if (request.method !== 'GET') throw new HttpError(405, 'Method not allowed')
         const result = await env.BACKUPS.fetch(new Request(`https://backup.internal${path}${request.method === 'GET' ? url.search : ''}`, { method: request.method, headers }))
         if (backupId && result.status === 202) {
-          await stmt(env.DB, 'INSERT OR IGNORE INTO audit_events (id,actor_email,action,entity_type,entity_id,created_at,details) VALUES (?,?,?,?,?,?,?)', `backup-${backupId}`, user.email, 'create', 'backup', backupId, Date.now(), '{}').run()
+          await storage.auxiliary.recordBackup(user.email, backupId)
         }
         return result
       }
@@ -1206,8 +1024,8 @@ export default {
         requireRole(user, ['checks','users'].includes(resource) ? 'admin' : 'operator')
         receipt = await receiptContext(request, user)
         if (receipt) {
-          const existing = await findReceipt(env.DB, receipt)
-          if (existing) return replayReceipt(env.DB, receipt, existing)
+          const existing = await storage.receipts.find(receipt)
+          if (existing) return replayReceipt(storage, receipt, existing)
         }
       }
       try {
@@ -1215,8 +1033,8 @@ export default {
         if (url.pathname.startsWith('/api/')) return await api(request,env,user,url.pathname,receipt)
       } catch (error) {
         if (receipt) {
-          const existing = await findReceipt(env.DB, receipt)
-          if (existing) return replayReceipt(env.DB, receipt, existing)
+          const existing = await storage.receipts.find(receipt)
+          if (existing) return replayReceipt(storage, receipt, existing)
         }
         throw error
       }
@@ -1226,6 +1044,7 @@ export default {
       const fallback = new URL('/',url)
       return env.ASSETS.fetch(new Request(fallback,request))
     } catch (error) {
+      if (error instanceof StorageConfigurationError) return json({error:'Storage unavailable'},503)
       if (error instanceof FallbackConflictError) return json({error:'Static fallback changed. Reload and try again.'},409)
       if (error instanceof ActionError) return json({error:error.message},error.status)
       if (error instanceof ChannelError) return json({error:error.message},error.status)

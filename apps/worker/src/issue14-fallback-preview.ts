@@ -11,8 +11,8 @@ const actionId = 'c1400000-0000-4000-8000-000000000003'
 const unavailableId = 'c1400000-0000-4000-8000-000000000004'
 const uncertainId = 'c1400000-0000-4000-8000-000000000005'
 // The fixture grant is short-lived even if its Workers are not retired promptly.
-const notBefore = 1796155200000 // 2026-12-01 20:00 UTC
-const expiresAt = 1796191200000 // 2026-12-02 06:00 UTC
+const notBefore = 1796227200000 // 2026-12-02 16:00 UTC
+const expiresAt = 1796400000000 // 2026-12-04 16:00 UTC
 
 export type FallbackPreviewEnv = {
   API_SCOPE?: string

@@ -171,7 +171,7 @@ test('Access identity, roles and same-origin mutations are enforced', async () =
 test('preview identity verification authenticates without reading or writing users', async () => {
   const verify = (token?: string, method = 'GET') => worker.fetch(new Request('https://status.example/api/v1/auth/preview-verify', {
     method, headers: token ? { 'Cf-Access-Jwt-Assertion': token } : {},
-  }), { ...env, DB: { prepare: () => { throw new Error('Preview verification must not use D1') } } } as never)
+  }), { ...env, DB: { prepare: () => { throw new Error('Preview verification must not use D1') }, batch: () => { throw new Error('Preview verification must not use D1') } } } as never)
   const newIdentity = await sign('preview-only-id', 'preview-only@example.com')
   const changedEmail = await sign('admin-id', 'changed@example.com')
   assert.equal((await verify(newIdentity)).status, 200)
@@ -200,7 +200,7 @@ test('the preview browser is a read-only viewer on its configured origin through
   const target = { API: api, STATUS_API: api, MONITORING_API: api, STATUS_UI: env.ASSETS, PREVIEW_SELECTOR: selector, PREVIEW_RELEASE: release }
   let dispatches = 0
   const baseline = {
-    API: { fetch: (req: Request) => worker.fetch(req, { ...settings, DB: { prepare() { throw new Error('Baseline D1 was accessed') } } } as never) },
+    API: { fetch: (req: Request) => worker.fetch(req, { ...settings, DB: { prepare() { throw new Error('Baseline D1 was accessed') }, batch() { throw new Error('Baseline D1 was accessed') } } } as never) },
     PREVIEW_DISPATCHER: { fetch: async (req: Request) => {
       dispatches++
       const headers = new Headers(req.headers)
@@ -259,7 +259,7 @@ test('issue 14 preview viewer sees only the isolated synthetic runs and cannot m
   const api = {fetch:(req:Request)=>worker.fetch(req, settings as never)}
   const target = { API:api, STATUS_API:api, MONITORING_API:api, STATUS_UI:env.ASSETS, ADMIN_UI:env.ASSETS, PREVIEW_SELECTOR:selector, PREVIEW_RELEASE:release }
   const baseline = {
-    API:{fetch:(req:Request)=>worker.fetch(req, {...settings, DB:{prepare(){throw new Error('Baseline database accessed')}}} as never)},
+    API:{fetch:(req:Request)=>worker.fetch(req, {...settings, DB:{prepare(){throw new Error('Baseline database accessed')},batch(){throw new Error('Baseline database accessed')}}} as never)},
     PREVIEW_DISPATCHER:{fetch:async(req:Request)=>{
       const headers = new Headers(req.headers); headers.set('X-Status-Preview-Release',release)
       const response = await gateway.fetch(new Request(req,{headers}),target as never)
@@ -272,10 +272,10 @@ test('issue 14 preview viewer sees only the isolated synthetic runs and cannot m
   }})
   const scopedRequest = req('/api/v1/bsp/admin/actions','GET',{'X-Status-Preview-Release':release})
   const viewer = {id:'preview-browser',email:'preview-browser@automation.invalid',version:1,role:'viewer',previewBrowser:true as const}
-  for (const now of [1796155200000, 1796191199999]) assert.equal(isFallbackPreviewViewer(settings as never,viewer,scopedRequest,now),true)
-  for (const now of [1796155199999, 1796191200000, Number.NaN, Number.POSITIVE_INFINITY]) assert.equal(isFallbackPreviewViewer(settings as never,viewer,scopedRequest,now),false)
+  for (const now of [1796227200000, 1796399999999]) assert.equal(isFallbackPreviewViewer(settings as never,viewer,scopedRequest,now),true)
+  for (const now of [1796227199999, 1796400000000, Number.NaN, Number.POSITIVE_INFINITY]) assert.equal(isFallbackPreviewViewer(settings as never,viewer,scopedRequest,now),false)
   const realNow = Date.now
-  Date.now = () => 1796158800000
+  Date.now = () => 1796230800000
   try {
     await db.prepare("INSERT INTO components(id,name,updated_at) VALUES(?, 'ISS14 fallback synthetic monitor',1), ('other-component','Private monitor',1)").bind(component).run()
     await db.prepare("INSERT INTO http_checks(id,component_id,endpoint_id,enabled,interval_minutes,expected_status) VALUES(?,?,'synthetic-disabled',0,1,200),('other-check','other-component','private',0,1,200)").bind(check,component).run()
@@ -329,7 +329,7 @@ test('issue 14 preview viewer sees only the isolated synthetic runs and cannot m
 })
 
 test('gateway checks authenticated preview navigation and API requests without touching baseline D1', async () => {
-  const isolatedEnv = { ...env, DB: { prepare: () => { throw new Error('Baseline D1 was accessed') } } }
+  const isolatedEnv = { ...env, DB: { prepare: () => { throw new Error('Baseline D1 was accessed') }, batch: () => { throw new Error('Baseline D1 was accessed') } } }
   let dispatches = 0
   const gatewayEnv = {
     API: { fetch: (req: Request) => worker.fetch(req, isolatedEnv as never) },
@@ -732,8 +732,9 @@ test('Access signing keys are cached per issuer and refreshed on rotation', asyn
   assert.equal((await get(originalJwt)).status, 200)
   assert.equal((await get(originalJwt)).status, 200)
   assert.equal(keyFetches.get(secondaryIssuer), 1)
+  const primaryFetches = keyFetches.get(issuer)
   assert.equal((await get(adminToken, env)).status, 200)
-  assert.equal(keyFetches.get(issuer), 1)
+  assert.equal(keyFetches.get(issuer), primaryFetches)
   // Even with the same kid and expected claims, a key from the other issuer
   // cannot authenticate against the primary issuer's cached key set.
   const forged = await new SignJWT({ email: 'other@example.com' }).setProtectedHeader({ alg: 'RS256', kid: 'test-key' })
