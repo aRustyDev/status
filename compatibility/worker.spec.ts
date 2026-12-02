@@ -4,7 +4,7 @@ import { resolve } from 'node:path'
 import { build } from 'esbuild'
 import { exportJWK, generateKeyPair, SignJWT } from 'jose'
 import { Miniflare, convertV4MiniflareOptions } from 'miniflare'
-import { normalize, responseBody, responseRawBody, writeCapture, type Observation } from './capture'
+import { assertBrowserReplay, normalize, responseBody, responseRawBody, writeCapture, type Observation } from './capture'
 
 // The baseline's gateway and scoped API entry points execute in workerd. The
 // only external service is a local signing key for synthetic Access users.
@@ -130,6 +130,12 @@ test('legacy and BSP routes preserve role and failed-write boundaries', async ({
         { path: '/public/status', method: 'GET' },
         { path: '/public/layout', method: 'GET' },
         { path: '/public/incidents?limit=1', method: 'GET' },
+        { path: '/public/incidents', method: 'GET' },
+        { path: '/auth/me', method: 'GET' },
+        ...(profile === 'bsp' ? [
+          '/public/incidents?limit=20', '/capabilities', '/public/locales', '/public/locales/en',
+          '/public/monitor/1/uptime?days=14', '/public/monitor/2/uptime?days=14',
+        ].map(path => ({ path, method: 'GET' })) : []),
         { path: `/public/incidents/${profile === 'bsp' ? alias!.alias : 'published'}`, method: 'GET' },
         { path: '/public/maintenances', method: 'GET' },
         { path: profile === 'legacy' ? '/admin/components' : '/admin/monitors', method: 'GET' },
@@ -158,7 +164,7 @@ test('legacy and BSP routes preserve role and failed-write boundaries', async ({
               expect(incidentDelta).toBe(0)
             }
             const contentType = response.headers.get('content-type')
-            if (variant.kind === 'canonical' && route.path === '/public/incidents?limit=1') {
+            if (variant.kind === 'canonical' && route.path === '/public/incidents') {
               expect(response.status).toBe(200)
               const incidents = JSON.parse(body) as Array<{ title: string; updates: unknown[] }>
               expect(incidents.map(item => item.title)).toContain('Published incident')
@@ -200,6 +206,11 @@ test('legacy and BSP routes preserve role and failed-write boundaries', async ({
     await expect(page.getByText('BSP browser draft').first()).toBeVisible()
     await page.waitForLoadState('networkidle')
     browserCalls['bsp-operator'] = [...new Set([...browserCalls['bsp-operator']!, ...seen])].sort()
+    for (const profile of ['legacy', 'bsp']) {
+      for (const role of ['reader', 'operator']) {
+        assertBrowserReplay(browserCalls[`${profile}-${role}`]!, observations[profile]!, role)
+      }
+    }
     await writeCapture(process.env['COMPAT_WORKER_OUTPUT'], { schemaVersion: 1, revision: process.env['COMPAT_REVISION'] ?? 'unversioned', browserCalls: normalize(browserCalls), observations })
   } finally {
     await Promise.all(Object.values(runtimes).map(runtime => runtime.dispose()))

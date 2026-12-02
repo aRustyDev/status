@@ -1,7 +1,7 @@
 import { request } from '@playwright/test'
 import { DatabaseSync } from 'node:sqlite'
 import { join } from 'node:path'
-import { normalize, responseBody, responseRawBody, writeCapture, type Observation } from './capture'
+import { assertBrowserReplay, normalize, responseBody, responseRawBody, writeCapture, type Observation } from './capture'
 import { ADMIN, ADMIN_URL, API_URL, STATUS_URL, apiAs, expect, ok, pageAs, setPublicLayout, test, waitUntilPublished } from '../e2e/fixtures'
 
 test('Node reader and operator exercise the incident routes', async ({ browser, adminApi }) => {
@@ -64,6 +64,15 @@ test('Node reader and operator exercise the incident routes', async ({ browser, 
         { path: '/public/status', method: 'GET' },
         { path: '/public/layout', method: 'GET' },
         { path: '/public/incidents?limit=1', method: 'GET' },
+        { path: '/public/incidents?limit=20', method: 'GET' },
+        { path: '/public/access', method: 'GET' },
+        { path: '/public/locales', method: 'GET' },
+        { path: '/public/locales/en', method: 'GET' },
+        { path: '/public/subscriptions/options', method: 'GET' },
+        { path: '/admin/incident-templates', method: 'GET' },
+        { path: '/admin/subscribers/settings', method: 'GET' },
+        { path: '/auth/session', method: 'GET' },
+        { path: '/setup/status', method: 'GET' },
         { path: `/public/incidents/${published.id}`, method: 'GET' },
         { path: '/public/maintenances', method: 'GET' },
         { path: '/admin/monitors', method: 'GET' },
@@ -111,6 +120,8 @@ test('Node reader and operator exercise the incident routes', async ({ browser, 
       await operatorPage.getByRole('button', { name: 'Create Incident' }).click()
       await expect(operatorPage.getByText('Compatibility browser draft').first()).toBeVisible()
       expect(operatorCalls).toContain('POST /api/v1/admin/incidents')
+      assertBrowserReplay(calls, observations, 'reader', ['GET /api/v1/public/events'])
+      assertBrowserReplay(operatorCalls, observations, 'operator')
       await writeCapture(process.env['COMPAT_NODE_OUTPUT'], { schemaVersion: 1, revision: process.env['COMPAT_REVISION'] ?? 'unversioned', browserCalls: normalize({ reader: [...new Set(calls)].sort(), operator: [...new Set(operatorCalls)].sort() }), observations })
     } finally {
       database.close()

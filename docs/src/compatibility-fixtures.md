@@ -8,7 +8,7 @@ The [Node capture](https://github.com/aRustyDev/status/blob/main/docs/src/compat
 
 ## Route pairs
 
-The table shows status codes for the canonical request, the trailing-slash variant and the wrong-method variant, in that order. Node and upstream have the same results. Worker routes use `/api/v1` for legacy and `/api/v1/bsp` for BSP. The complete paths and response bodies are in the capture files.
+The table shows status codes for the canonical request, the trailing-slash variant and the wrong-method variant, in that order. Node and upstream have the same results. Worker routes use `/api/v1` for legacy and `/api/v1/bsp` for BSP. The capture files also include canonical, slash and wrong-method probes for the finite browser requests, with the original query strings. The Node and upstream reader inventories include the open-ended event stream; it is excluded from the finite-body replays. The separate unpaginated Worker list checks draft visibility and empty updates.
 
 | Route | Role | Node / upstream | Legacy Worker | BSP Worker |
 | --- | --- | --- | --- | --- |

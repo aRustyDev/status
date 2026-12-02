@@ -143,6 +143,8 @@ jobs:
           path: |
             playwright-report/
             test-results/
+            compatibility-report/
+            compatibility-results/
           if-no-files-found: ignore
 
   cloudflare-board:

@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import { writeFile } from 'node:fs/promises'
 
 export type Observation = {
@@ -14,6 +15,14 @@ export type Observation = {
   incidentDelta: number
 }
 
+export function assertBrowserReplay(calls: string[], observations: Observation[], role: string, streamingCalls: string[] = []): void {
+  const replayed = new Set(observations.filter(row => row.role === role && row.kind === 'canonical')
+    .map(row => `${row.method} ${row.path}`))
+  for (const call of calls) {
+    assert(replayed.has(call) || streamingCalls.includes(call), `Missing canonical replay for ${role}: ${call}`)
+  }
+}
+
 // Keep fixture IDs, order, types and statuses while removing generated values.
 export function normalize(value: unknown, key = ''): unknown {
   if (Array.isArray(value)) return value.map(item => normalize(item))
@@ -22,7 +31,7 @@ export function normalize(value: unknown, key = ''): unknown {
   }
   if (value === null || value === undefined) return value
   if (/email|subject|issuer|token|password/i.test(key)) return '<redacted>'
-  if (/^(createdAt|updatedAt|startedAt|startsAt|endsAt|postedAt|serverTime|lastCheckedAt|timestamp|resolvedAt|generatedAt)$/i.test(key)) return '<time>'
+  if (/^(createdAt|updatedAt|date|startedAt|startsAt|endsAt|postedAt|serverTime|lastCheckedAt|timestamp|resolvedAt|generatedAt)$/i.test(key)) return '<time>'
   if (key === 'key' || key === 'url') return '<generated>'
   if (typeof value === 'string') {
     return value.replace(/(\/api\/v1\/hook\/)[a-zA-Z0-9_-]+/g, '$1<redacted>')

@@ -323,6 +323,157 @@
         "role": "reader",
         "kind": "canonical",
         "method": "GET",
+        "path": "/api/v1/public/incidents",
+        "status": 200,
+        "location": null,
+        "contentType": "application/json",
+        "body": [
+          {
+            "id": "published",
+            "title": "Published incident",
+            "status": "investigating",
+            "impact": "minor",
+            "draft": false,
+            "createdAt": "<time>",
+            "updatedAt": "<time>",
+            "resolvedAt": null,
+            "version": 1,
+            "componentIds": [
+              "public"
+            ],
+            "componentNames": {
+              "public": "Public service"
+            },
+            "updates": [
+              {
+                "incident_id": "published",
+                "id": "update",
+                "body": "Investigating",
+                "status": "investigating",
+                "postedAt": "<time>"
+              }
+            ]
+          },
+          {
+            "id": "no-update",
+            "title": "No updates",
+            "status": "investigating",
+            "impact": "minor",
+            "draft": false,
+            "createdAt": "<time>",
+            "updatedAt": "<time>",
+            "resolvedAt": null,
+            "version": 1,
+            "componentIds": [
+              "public"
+            ],
+            "componentNames": {
+              "public": "Public service"
+            },
+            "updates": []
+          },
+          {
+            "id": "no-link",
+            "title": "No linked service",
+            "status": "investigating",
+            "impact": "minor",
+            "draft": false,
+            "createdAt": "<time>",
+            "updatedAt": "<time>",
+            "resolvedAt": null,
+            "version": 1,
+            "componentIds": [],
+            "componentNames": {},
+            "updates": []
+          }
+        ],
+        "rawBody": "[{\"id\":\"published\",\"title\":\"Published incident\",\"status\":\"investigating\",\"impact\":\"minor\",\"draft\":false,\"createdAt\":\"<time>\",\"updatedAt\":\"<time>\",\"resolvedAt\":null,\"version\":1,\"componentIds\":[\"public\"],\"componentNames\":{\"public\":\"Public service\"},\"updates\":[{\"incident_id\":\"published\",\"id\":\"update\",\"body\":\"Investigating\",\"status\":\"investigating\",\"postedAt\":\"<time>\"}]},{\"id\":\"no-update\",\"title\":\"No updates\",\"status\":\"investigating\",\"impact\":\"minor\",\"draft\":false,\"createdAt\":\"<time>\",\"updatedAt\":\"<time>\",\"resolvedAt\":null,\"version\":1,\"componentIds\":[\"public\"],\"componentNames\":{\"public\":\"Public service\"},\"updates\":[]},{\"id\":\"no-link\",\"title\":\"No linked service\",\"status\":\"investigating\",\"impact\":\"minor\",\"draft\":false,\"createdAt\":\"<time>\",\"updatedAt\":\"<time>\",\"resolvedAt\":null,\"version\":1,\"componentIds\":[],\"componentNames\":{},\"updates\":[]}]",
+        "auditDelta": 0,
+        "incidentDelta": 0
+      },
+      {
+        "role": "reader",
+        "kind": "slash",
+        "method": "GET",
+        "path": "/api/v1/public/incidents/",
+        "status": 404,
+        "location": null,
+        "contentType": "application/json",
+        "body": {
+          "error": "Not found"
+        },
+        "rawBody": "{\"error\":\"Not found\"}",
+        "auditDelta": 0,
+        "incidentDelta": 0
+      },
+      {
+        "role": "reader",
+        "kind": "wrong-method",
+        "method": "PUT",
+        "path": "/api/v1/public/incidents",
+        "status": 404,
+        "location": null,
+        "contentType": "application/json",
+        "body": {
+          "error": "Not found"
+        },
+        "rawBody": "{\"error\":\"Not found\"}",
+        "auditDelta": 0,
+        "incidentDelta": 0
+      },
+      {
+        "role": "reader",
+        "kind": "canonical",
+        "method": "GET",
+        "path": "/api/v1/auth/me",
+        "status": 200,
+        "location": null,
+        "contentType": "application/json",
+        "body": {
+          "id": "<uuid>",
+          "email": "<redacted>",
+          "role": "viewer",
+          "version": 1,
+          "serverTime": "<time>"
+        },
+        "rawBody": "{\"id\":\"<uuid>\",\"email\":\"<redacted>\",\"role\":\"viewer\",\"version\":1,\"serverTime\":\"<time>\"}",
+        "auditDelta": 0,
+        "incidentDelta": 0
+      },
+      {
+        "role": "reader",
+        "kind": "slash",
+        "method": "GET",
+        "path": "/api/v1/auth/me/",
+        "status": 404,
+        "location": null,
+        "contentType": "application/json",
+        "body": {
+          "error": "Not found"
+        },
+        "rawBody": "{\"error\":\"Not found\"}",
+        "auditDelta": 0,
+        "incidentDelta": 0
+      },
+      {
+        "role": "reader",
+        "kind": "wrong-method",
+        "method": "PUT",
+        "path": "/api/v1/auth/me",
+        "status": 404,
+        "location": null,
+        "contentType": "application/json",
+        "body": {
+          "error": "Not found"
+        },
+        "rawBody": "{\"error\":\"Not found\"}",
+        "auditDelta": 0,
+        "incidentDelta": 0
+      },
+      {
+        "role": "reader",
+        "kind": "canonical",
+        "method": "GET",
         "path": "/api/v1/public/incidents/published",
         "status": 404,
         "location": null,
@@ -912,6 +1063,157 @@
         "kind": "wrong-method",
         "method": "PUT",
         "path": "/api/v1/public/incidents?limit=1",
+        "status": 404,
+        "location": null,
+        "contentType": "application/json",
+        "body": {
+          "error": "Not found"
+        },
+        "rawBody": "{\"error\":\"Not found\"}",
+        "auditDelta": 0,
+        "incidentDelta": 0
+      },
+      {
+        "role": "operator",
+        "kind": "canonical",
+        "method": "GET",
+        "path": "/api/v1/public/incidents",
+        "status": 200,
+        "location": null,
+        "contentType": "application/json",
+        "body": [
+          {
+            "id": "published",
+            "title": "Published incident",
+            "status": "investigating",
+            "impact": "minor",
+            "draft": false,
+            "createdAt": "<time>",
+            "updatedAt": "<time>",
+            "resolvedAt": null,
+            "version": 1,
+            "componentIds": [
+              "public"
+            ],
+            "componentNames": {
+              "public": "Public service"
+            },
+            "updates": [
+              {
+                "incident_id": "published",
+                "id": "update",
+                "body": "Investigating",
+                "status": "investigating",
+                "postedAt": "<time>"
+              }
+            ]
+          },
+          {
+            "id": "no-update",
+            "title": "No updates",
+            "status": "investigating",
+            "impact": "minor",
+            "draft": false,
+            "createdAt": "<time>",
+            "updatedAt": "<time>",
+            "resolvedAt": null,
+            "version": 1,
+            "componentIds": [
+              "public"
+            ],
+            "componentNames": {
+              "public": "Public service"
+            },
+            "updates": []
+          },
+          {
+            "id": "no-link",
+            "title": "No linked service",
+            "status": "investigating",
+            "impact": "minor",
+            "draft": false,
+            "createdAt": "<time>",
+            "updatedAt": "<time>",
+            "resolvedAt": null,
+            "version": 1,
+            "componentIds": [],
+            "componentNames": {},
+            "updates": []
+          }
+        ],
+        "rawBody": "[{\"id\":\"published\",\"title\":\"Published incident\",\"status\":\"investigating\",\"impact\":\"minor\",\"draft\":false,\"createdAt\":\"<time>\",\"updatedAt\":\"<time>\",\"resolvedAt\":null,\"version\":1,\"componentIds\":[\"public\"],\"componentNames\":{\"public\":\"Public service\"},\"updates\":[{\"incident_id\":\"published\",\"id\":\"update\",\"body\":\"Investigating\",\"status\":\"investigating\",\"postedAt\":\"<time>\"}]},{\"id\":\"no-update\",\"title\":\"No updates\",\"status\":\"investigating\",\"impact\":\"minor\",\"draft\":false,\"createdAt\":\"<time>\",\"updatedAt\":\"<time>\",\"resolvedAt\":null,\"version\":1,\"componentIds\":[\"public\"],\"componentNames\":{\"public\":\"Public service\"},\"updates\":[]},{\"id\":\"no-link\",\"title\":\"No linked service\",\"status\":\"investigating\",\"impact\":\"minor\",\"draft\":false,\"createdAt\":\"<time>\",\"updatedAt\":\"<time>\",\"resolvedAt\":null,\"version\":1,\"componentIds\":[],\"componentNames\":{},\"updates\":[]}]",
+        "auditDelta": 0,
+        "incidentDelta": 0
+      },
+      {
+        "role": "operator",
+        "kind": "slash",
+        "method": "GET",
+        "path": "/api/v1/public/incidents/",
+        "status": 404,
+        "location": null,
+        "contentType": "application/json",
+        "body": {
+          "error": "Not found"
+        },
+        "rawBody": "{\"error\":\"Not found\"}",
+        "auditDelta": 0,
+        "incidentDelta": 0
+      },
+      {
+        "role": "operator",
+        "kind": "wrong-method",
+        "method": "PUT",
+        "path": "/api/v1/public/incidents",
+        "status": 404,
+        "location": null,
+        "contentType": "application/json",
+        "body": {
+          "error": "Not found"
+        },
+        "rawBody": "{\"error\":\"Not found\"}",
+        "auditDelta": 0,
+        "incidentDelta": 0
+      },
+      {
+        "role": "operator",
+        "kind": "canonical",
+        "method": "GET",
+        "path": "/api/v1/auth/me",
+        "status": 200,
+        "location": null,
+        "contentType": "application/json",
+        "body": {
+          "id": "<uuid>",
+          "email": "<redacted>",
+          "role": "operator",
+          "version": 1,
+          "serverTime": "<time>"
+        },
+        "rawBody": "{\"id\":\"<uuid>\",\"email\":\"<redacted>\",\"role\":\"operator\",\"version\":1,\"serverTime\":\"<time>\"}",
+        "auditDelta": 0,
+        "incidentDelta": 0
+      },
+      {
+        "role": "operator",
+        "kind": "slash",
+        "method": "GET",
+        "path": "/api/v1/auth/me/",
+        "status": 404,
+        "location": null,
+        "contentType": "application/json",
+        "body": {
+          "error": "Not found"
+        },
+        "rawBody": "{\"error\":\"Not found\"}",
+        "auditDelta": 0,
+        "incidentDelta": 0
+      },
+      {
+        "role": "operator",
+        "kind": "wrong-method",
+        "method": "PUT",
+        "path": "/api/v1/auth/me",
         "status": 404,
         "location": null,
         "contentType": "application/json",
@@ -2026,6 +2328,746 @@
         "role": "reader",
         "kind": "canonical",
         "method": "GET",
+        "path": "/api/v1/bsp/public/incidents",
+        "status": 200,
+        "location": null,
+        "contentType": "application/json",
+        "body": [
+          {
+            "id": 3,
+            "title": "Published incident",
+            "status": "investigating",
+            "impact": "minor",
+            "draft": false,
+            "createdAt": "<time>",
+            "updatedAt": "<time>",
+            "resolvedAt": null,
+            "version": 1,
+            "componentIds": [
+              "public"
+            ],
+            "componentNames": {
+              "public": "Public service"
+            },
+            "updates": [
+              {
+                "incident_id": "published",
+                "id": 7,
+                "body": "Investigating",
+                "status": "investigating",
+                "postedAt": "<time>",
+                "incidentId": 3
+              }
+            ],
+            "startedAt": "<time>",
+            "autoMonitorId": null,
+            "monitorIds": [
+              1
+            ],
+            "monitorNames": {
+              "1": "Public service"
+            }
+          },
+          {
+            "id": 6,
+            "title": "No updates",
+            "status": "investigating",
+            "impact": "minor",
+            "draft": false,
+            "createdAt": "<time>",
+            "updatedAt": "<time>",
+            "resolvedAt": null,
+            "version": 1,
+            "componentIds": [
+              "public"
+            ],
+            "componentNames": {
+              "public": "Public service"
+            },
+            "updates": [],
+            "startedAt": "<time>",
+            "autoMonitorId": null,
+            "monitorIds": [
+              1
+            ],
+            "monitorNames": {
+              "1": "Public service"
+            }
+          },
+          {
+            "id": 5,
+            "title": "No linked service",
+            "status": "investigating",
+            "impact": "minor",
+            "draft": false,
+            "createdAt": "<time>",
+            "updatedAt": "<time>",
+            "resolvedAt": null,
+            "version": 1,
+            "componentIds": [],
+            "componentNames": {},
+            "updates": [],
+            "startedAt": "<time>",
+            "autoMonitorId": null,
+            "monitorIds": [],
+            "monitorNames": {}
+          }
+        ],
+        "rawBody": "[{\"id\":3,\"title\":\"Published incident\",\"status\":\"investigating\",\"impact\":\"minor\",\"draft\":false,\"createdAt\":\"<time>\",\"updatedAt\":\"<time>\",\"resolvedAt\":null,\"version\":1,\"componentIds\":[\"public\"],\"componentNames\":{\"public\":\"Public service\"},\"updates\":[{\"incident_id\":\"published\",\"id\":7,\"body\":\"Investigating\",\"status\":\"investigating\",\"postedAt\":\"<time>\",\"incidentId\":3}],\"startedAt\":\"<time>\",\"autoMonitorId\":null,\"monitorIds\":[1],\"monitorNames\":{\"1\":\"Public service\"}},{\"id\":6,\"title\":\"No updates\",\"status\":\"investigating\",\"impact\":\"minor\",\"draft\":false,\"createdAt\":\"<time>\",\"updatedAt\":\"<time>\",\"resolvedAt\":null,\"version\":1,\"componentIds\":[\"public\"],\"componentNames\":{\"public\":\"Public service\"},\"updates\":[],\"startedAt\":\"<time>\",\"autoMonitorId\":null,\"monitorIds\":[1],\"monitorNames\":{\"1\":\"Public service\"}},{\"id\":5,\"title\":\"No linked service\",\"status\":\"investigating\",\"impact\":\"minor\",\"draft\":false,\"createdAt\":\"<time>\",\"updatedAt\":\"<time>\",\"resolvedAt\":null,\"version\":1,\"componentIds\":[],\"componentNames\":{},\"updates\":[],\"startedAt\":\"<time>\",\"autoMonitorId\":null,\"monitorIds\":[],\"monitorNames\":{}}]",
+        "auditDelta": 0,
+        "incidentDelta": 0
+      },
+      {
+        "role": "reader",
+        "kind": "slash",
+        "method": "GET",
+        "path": "/api/v1/bsp/public/incidents/",
+        "status": 404,
+        "location": null,
+        "contentType": "application/json",
+        "body": {
+          "error": "Not found"
+        },
+        "rawBody": "{\"error\":\"Not found\"}",
+        "auditDelta": 0,
+        "incidentDelta": 0
+      },
+      {
+        "role": "reader",
+        "kind": "wrong-method",
+        "method": "PUT",
+        "path": "/api/v1/bsp/public/incidents",
+        "status": 404,
+        "location": null,
+        "contentType": "application/json",
+        "body": {
+          "error": "Not found"
+        },
+        "rawBody": "{\"error\":\"Not found\"}",
+        "auditDelta": 0,
+        "incidentDelta": 0
+      },
+      {
+        "role": "reader",
+        "kind": "canonical",
+        "method": "GET",
+        "path": "/api/v1/bsp/auth/me",
+        "status": 200,
+        "location": null,
+        "contentType": "application/json",
+        "body": {
+          "id": "<uuid>",
+          "email": "<redacted>",
+          "role": "viewer",
+          "version": 1,
+          "serverTime": "<time>"
+        },
+        "rawBody": "{\"id\":\"<uuid>\",\"email\":\"<redacted>\",\"role\":\"viewer\",\"version\":1,\"serverTime\":\"<time>\"}",
+        "auditDelta": 0,
+        "incidentDelta": 0
+      },
+      {
+        "role": "reader",
+        "kind": "slash",
+        "method": "GET",
+        "path": "/api/v1/bsp/auth/me/",
+        "status": 404,
+        "location": null,
+        "contentType": "application/json",
+        "body": {
+          "error": "Not found"
+        },
+        "rawBody": "{\"error\":\"Not found\"}",
+        "auditDelta": 0,
+        "incidentDelta": 0
+      },
+      {
+        "role": "reader",
+        "kind": "wrong-method",
+        "method": "PUT",
+        "path": "/api/v1/bsp/auth/me",
+        "status": 404,
+        "location": null,
+        "contentType": "application/json",
+        "body": {
+          "error": "Not found"
+        },
+        "rawBody": "{\"error\":\"Not found\"}",
+        "auditDelta": 0,
+        "incidentDelta": 0
+      },
+      {
+        "role": "reader",
+        "kind": "canonical",
+        "method": "GET",
+        "path": "/api/v1/bsp/public/incidents?limit=20",
+        "status": 200,
+        "location": null,
+        "contentType": "application/json",
+        "body": [
+          {
+            "id": 3,
+            "title": "Published incident",
+            "status": "investigating",
+            "impact": "minor",
+            "draft": false,
+            "createdAt": "<time>",
+            "updatedAt": "<time>",
+            "resolvedAt": null,
+            "version": 1,
+            "componentIds": [
+              "public"
+            ],
+            "componentNames": {
+              "public": "Public service"
+            },
+            "updates": [
+              {
+                "incident_id": "published",
+                "id": 7,
+                "body": "Investigating",
+                "status": "investigating",
+                "postedAt": "<time>",
+                "incidentId": 3
+              }
+            ],
+            "startedAt": "<time>",
+            "autoMonitorId": null,
+            "monitorIds": [
+              1
+            ],
+            "monitorNames": {
+              "1": "Public service"
+            }
+          },
+          {
+            "id": 6,
+            "title": "No updates",
+            "status": "investigating",
+            "impact": "minor",
+            "draft": false,
+            "createdAt": "<time>",
+            "updatedAt": "<time>",
+            "resolvedAt": null,
+            "version": 1,
+            "componentIds": [
+              "public"
+            ],
+            "componentNames": {
+              "public": "Public service"
+            },
+            "updates": [],
+            "startedAt": "<time>",
+            "autoMonitorId": null,
+            "monitorIds": [
+              1
+            ],
+            "monitorNames": {
+              "1": "Public service"
+            }
+          },
+          {
+            "id": 5,
+            "title": "No linked service",
+            "status": "investigating",
+            "impact": "minor",
+            "draft": false,
+            "createdAt": "<time>",
+            "updatedAt": "<time>",
+            "resolvedAt": null,
+            "version": 1,
+            "componentIds": [],
+            "componentNames": {},
+            "updates": [],
+            "startedAt": "<time>",
+            "autoMonitorId": null,
+            "monitorIds": [],
+            "monitorNames": {}
+          }
+        ],
+        "rawBody": "[{\"id\":3,\"title\":\"Published incident\",\"status\":\"investigating\",\"impact\":\"minor\",\"draft\":false,\"createdAt\":\"<time>\",\"updatedAt\":\"<time>\",\"resolvedAt\":null,\"version\":1,\"componentIds\":[\"public\"],\"componentNames\":{\"public\":\"Public service\"},\"updates\":[{\"incident_id\":\"published\",\"id\":7,\"body\":\"Investigating\",\"status\":\"investigating\",\"postedAt\":\"<time>\",\"incidentId\":3}],\"startedAt\":\"<time>\",\"autoMonitorId\":null,\"monitorIds\":[1],\"monitorNames\":{\"1\":\"Public service\"}},{\"id\":6,\"title\":\"No updates\",\"status\":\"investigating\",\"impact\":\"minor\",\"draft\":false,\"createdAt\":\"<time>\",\"updatedAt\":\"<time>\",\"resolvedAt\":null,\"version\":1,\"componentIds\":[\"public\"],\"componentNames\":{\"public\":\"Public service\"},\"updates\":[],\"startedAt\":\"<time>\",\"autoMonitorId\":null,\"monitorIds\":[1],\"monitorNames\":{\"1\":\"Public service\"}},{\"id\":5,\"title\":\"No linked service\",\"status\":\"investigating\",\"impact\":\"minor\",\"draft\":false,\"createdAt\":\"<time>\",\"updatedAt\":\"<time>\",\"resolvedAt\":null,\"version\":1,\"componentIds\":[],\"componentNames\":{},\"updates\":[],\"startedAt\":\"<time>\",\"autoMonitorId\":null,\"monitorIds\":[],\"monitorNames\":{}}]",
+        "auditDelta": 0,
+        "incidentDelta": 0
+      },
+      {
+        "role": "reader",
+        "kind": "slash",
+        "method": "GET",
+        "path": "/api/v1/bsp/public/incidents/?limit=20",
+        "status": 404,
+        "location": null,
+        "contentType": "application/json",
+        "body": {
+          "error": "Not found"
+        },
+        "rawBody": "{\"error\":\"Not found\"}",
+        "auditDelta": 0,
+        "incidentDelta": 0
+      },
+      {
+        "role": "reader",
+        "kind": "wrong-method",
+        "method": "PUT",
+        "path": "/api/v1/bsp/public/incidents?limit=20",
+        "status": 404,
+        "location": null,
+        "contentType": "application/json",
+        "body": {
+          "error": "Not found"
+        },
+        "rawBody": "{\"error\":\"Not found\"}",
+        "auditDelta": 0,
+        "incidentDelta": 0
+      },
+      {
+        "role": "reader",
+        "kind": "canonical",
+        "method": "GET",
+        "path": "/api/v1/bsp/capabilities",
+        "status": 200,
+        "location": null,
+        "contentType": "application/json",
+        "body": {
+          "supportedRoutes": [
+            "/admin/",
+            "/admin/monitors",
+            "/admin/incidents",
+            "/admin/maintenance",
+            "/admin/users",
+            "/admin/audit-log",
+            "/admin/system-health",
+            "/admin/delivery-history"
+          ],
+          "vault": false,
+          "monitorAuth": false,
+          "monitorRequest": false,
+          "subscriptions": false,
+          "notifications": false,
+          "actions": false,
+          "dependencies": true,
+          "templates": false,
+          "recurringMaintenance": false,
+          "retentionDays": 14,
+          "monitorModal": false
+        },
+        "rawBody": "{\"supportedRoutes\":[\"/admin/\",\"/admin/monitors\",\"/admin/incidents\",\"/admin/maintenance\",\"/admin/users\",\"/admin/audit-log\",\"/admin/system-health\",\"/admin/delivery-history\"],\"vault\":false,\"monitorAuth\":false,\"monitorRequest\":false,\"subscriptions\":false,\"notifications\":false,\"actions\":false,\"dependencies\":true,\"templates\":false,\"recurringMaintenance\":false,\"retentionDays\":14,\"monitorModal\":false}",
+        "auditDelta": 0,
+        "incidentDelta": 0
+      },
+      {
+        "role": "reader",
+        "kind": "slash",
+        "method": "GET",
+        "path": "/api/v1/bsp/capabilities/",
+        "status": 404,
+        "location": null,
+        "contentType": "application/json",
+        "body": {
+          "error": "Not found"
+        },
+        "rawBody": "{\"error\":\"Not found\"}",
+        "auditDelta": 0,
+        "incidentDelta": 0
+      },
+      {
+        "role": "reader",
+        "kind": "wrong-method",
+        "method": "PUT",
+        "path": "/api/v1/bsp/capabilities",
+        "status": 404,
+        "location": null,
+        "contentType": "application/json",
+        "body": {
+          "error": "Not found"
+        },
+        "rawBody": "{\"error\":\"Not found\"}",
+        "auditDelta": 0,
+        "incidentDelta": 0
+      },
+      {
+        "role": "reader",
+        "kind": "canonical",
+        "method": "GET",
+        "path": "/api/v1/bsp/public/locales",
+        "status": 200,
+        "location": null,
+        "contentType": "application/json",
+        "body": [],
+        "rawBody": "[]",
+        "auditDelta": 0,
+        "incidentDelta": 0
+      },
+      {
+        "role": "reader",
+        "kind": "slash",
+        "method": "GET",
+        "path": "/api/v1/bsp/public/locales/",
+        "status": 200,
+        "location": null,
+        "contentType": "application/json",
+        "body": {
+          "translations": {}
+        },
+        "rawBody": "{\"translations\":{}}",
+        "auditDelta": 0,
+        "incidentDelta": 0
+      },
+      {
+        "role": "reader",
+        "kind": "wrong-method",
+        "method": "PUT",
+        "path": "/api/v1/bsp/public/locales",
+        "status": 404,
+        "location": null,
+        "contentType": "application/json",
+        "body": {
+          "error": "Not found"
+        },
+        "rawBody": "{\"error\":\"Not found\"}",
+        "auditDelta": 0,
+        "incidentDelta": 0
+      },
+      {
+        "role": "reader",
+        "kind": "canonical",
+        "method": "GET",
+        "path": "/api/v1/bsp/public/locales/en",
+        "status": 200,
+        "location": null,
+        "contentType": "application/json",
+        "body": {
+          "translations": {}
+        },
+        "rawBody": "{\"translations\":{}}",
+        "auditDelta": 0,
+        "incidentDelta": 0
+      },
+      {
+        "role": "reader",
+        "kind": "slash",
+        "method": "GET",
+        "path": "/api/v1/bsp/public/locales/en/",
+        "status": 200,
+        "location": null,
+        "contentType": "application/json",
+        "body": {
+          "translations": {}
+        },
+        "rawBody": "{\"translations\":{}}",
+        "auditDelta": 0,
+        "incidentDelta": 0
+      },
+      {
+        "role": "reader",
+        "kind": "wrong-method",
+        "method": "PUT",
+        "path": "/api/v1/bsp/public/locales/en",
+        "status": 404,
+        "location": null,
+        "contentType": "application/json",
+        "body": {
+          "error": "Not found"
+        },
+        "rawBody": "{\"error\":\"Not found\"}",
+        "auditDelta": 0,
+        "incidentDelta": 0
+      },
+      {
+        "role": "reader",
+        "kind": "canonical",
+        "method": "GET",
+        "path": "/api/v1/bsp/public/monitor/1/uptime?days=14",
+        "status": 200,
+        "location": null,
+        "contentType": "application/json",
+        "body": {
+          "monitorId": 1,
+          "days": [
+            {
+              "date": "<time>",
+              "status": "no-data",
+              "uptimePct": 0,
+              "checksTotal": 0,
+              "checksUp": 0
+            },
+            {
+              "date": "<time>",
+              "status": "no-data",
+              "uptimePct": 0,
+              "checksTotal": 0,
+              "checksUp": 0
+            },
+            {
+              "date": "<time>",
+              "status": "no-data",
+              "uptimePct": 0,
+              "checksTotal": 0,
+              "checksUp": 0
+            },
+            {
+              "date": "<time>",
+              "status": "no-data",
+              "uptimePct": 0,
+              "checksTotal": 0,
+              "checksUp": 0
+            },
+            {
+              "date": "<time>",
+              "status": "no-data",
+              "uptimePct": 0,
+              "checksTotal": 0,
+              "checksUp": 0
+            },
+            {
+              "date": "<time>",
+              "status": "no-data",
+              "uptimePct": 0,
+              "checksTotal": 0,
+              "checksUp": 0
+            },
+            {
+              "date": "<time>",
+              "status": "no-data",
+              "uptimePct": 0,
+              "checksTotal": 0,
+              "checksUp": 0
+            },
+            {
+              "date": "<time>",
+              "status": "no-data",
+              "uptimePct": 0,
+              "checksTotal": 0,
+              "checksUp": 0
+            },
+            {
+              "date": "<time>",
+              "status": "no-data",
+              "uptimePct": 0,
+              "checksTotal": 0,
+              "checksUp": 0
+            },
+            {
+              "date": "<time>",
+              "status": "no-data",
+              "uptimePct": 0,
+              "checksTotal": 0,
+              "checksUp": 0
+            },
+            {
+              "date": "<time>",
+              "status": "no-data",
+              "uptimePct": 0,
+              "checksTotal": 0,
+              "checksUp": 0
+            },
+            {
+              "date": "<time>",
+              "status": "no-data",
+              "uptimePct": 0,
+              "checksTotal": 0,
+              "checksUp": 0
+            },
+            {
+              "date": "<time>",
+              "status": "no-data",
+              "uptimePct": 0,
+              "checksTotal": 0,
+              "checksUp": 0
+            },
+            {
+              "date": "<time>",
+              "status": "no-data",
+              "uptimePct": 0,
+              "checksTotal": 0,
+              "checksUp": 0
+            }
+          ],
+          "overallUptimePct": null
+        },
+        "rawBody": "{\"monitorId\":1,\"days\":[{\"date\":\"<time>\",\"status\":\"no-data\",\"uptimePct\":0,\"checksTotal\":0,\"checksUp\":0},{\"date\":\"<time>\",\"status\":\"no-data\",\"uptimePct\":0,\"checksTotal\":0,\"checksUp\":0},{\"date\":\"<time>\",\"status\":\"no-data\",\"uptimePct\":0,\"checksTotal\":0,\"checksUp\":0},{\"date\":\"<time>\",\"status\":\"no-data\",\"uptimePct\":0,\"checksTotal\":0,\"checksUp\":0},{\"date\":\"<time>\",\"status\":\"no-data\",\"uptimePct\":0,\"checksTotal\":0,\"checksUp\":0},{\"date\":\"<time>\",\"status\":\"no-data\",\"uptimePct\":0,\"checksTotal\":0,\"checksUp\":0},{\"date\":\"<time>\",\"status\":\"no-data\",\"uptimePct\":0,\"checksTotal\":0,\"checksUp\":0},{\"date\":\"<time>\",\"status\":\"no-data\",\"uptimePct\":0,\"checksTotal\":0,\"checksUp\":0},{\"date\":\"<time>\",\"status\":\"no-data\",\"uptimePct\":0,\"checksTotal\":0,\"checksUp\":0},{\"date\":\"<time>\",\"status\":\"no-data\",\"uptimePct\":0,\"checksTotal\":0,\"checksUp\":0},{\"date\":\"<time>\",\"status\":\"no-data\",\"uptimePct\":0,\"checksTotal\":0,\"checksUp\":0},{\"date\":\"<time>\",\"status\":\"no-data\",\"uptimePct\":0,\"checksTotal\":0,\"checksUp\":0},{\"date\":\"<time>\",\"status\":\"no-data\",\"uptimePct\":0,\"checksTotal\":0,\"checksUp\":0},{\"date\":\"<time>\",\"status\":\"no-data\",\"uptimePct\":0,\"checksTotal\":0,\"checksUp\":0}],\"overallUptimePct\":null}",
+        "auditDelta": 0,
+        "incidentDelta": 0
+      },
+      {
+        "role": "reader",
+        "kind": "slash",
+        "method": "GET",
+        "path": "/api/v1/bsp/public/monitor/1/uptime/?days=14",
+        "status": 404,
+        "location": null,
+        "contentType": "application/json",
+        "body": {
+          "error": "Not found"
+        },
+        "rawBody": "{\"error\":\"Not found\"}",
+        "auditDelta": 0,
+        "incidentDelta": 0
+      },
+      {
+        "role": "reader",
+        "kind": "wrong-method",
+        "method": "PUT",
+        "path": "/api/v1/bsp/public/monitor/1/uptime?days=14",
+        "status": 404,
+        "location": null,
+        "contentType": "application/json",
+        "body": {
+          "error": "Not found"
+        },
+        "rawBody": "{\"error\":\"Not found\"}",
+        "auditDelta": 0,
+        "incidentDelta": 0
+      },
+      {
+        "role": "reader",
+        "kind": "canonical",
+        "method": "GET",
+        "path": "/api/v1/bsp/public/monitor/2/uptime?days=14",
+        "status": 200,
+        "location": null,
+        "contentType": "application/json",
+        "body": {
+          "monitorId": 2,
+          "days": [
+            {
+              "date": "<time>",
+              "status": "no-data",
+              "uptimePct": 0,
+              "checksTotal": 0,
+              "checksUp": 0
+            },
+            {
+              "date": "<time>",
+              "status": "no-data",
+              "uptimePct": 0,
+              "checksTotal": 0,
+              "checksUp": 0
+            },
+            {
+              "date": "<time>",
+              "status": "no-data",
+              "uptimePct": 0,
+              "checksTotal": 0,
+              "checksUp": 0
+            },
+            {
+              "date": "<time>",
+              "status": "no-data",
+              "uptimePct": 0,
+              "checksTotal": 0,
+              "checksUp": 0
+            },
+            {
+              "date": "<time>",
+              "status": "no-data",
+              "uptimePct": 0,
+              "checksTotal": 0,
+              "checksUp": 0
+            },
+            {
+              "date": "<time>",
+              "status": "no-data",
+              "uptimePct": 0,
+              "checksTotal": 0,
+              "checksUp": 0
+            },
+            {
+              "date": "<time>",
+              "status": "no-data",
+              "uptimePct": 0,
+              "checksTotal": 0,
+              "checksUp": 0
+            },
+            {
+              "date": "<time>",
+              "status": "no-data",
+              "uptimePct": 0,
+              "checksTotal": 0,
+              "checksUp": 0
+            },
+            {
+              "date": "<time>",
+              "status": "no-data",
+              "uptimePct": 0,
+              "checksTotal": 0,
+              "checksUp": 0
+            },
+            {
+              "date": "<time>",
+              "status": "no-data",
+              "uptimePct": 0,
+              "checksTotal": 0,
+              "checksUp": 0
+            },
+            {
+              "date": "<time>",
+              "status": "no-data",
+              "uptimePct": 0,
+              "checksTotal": 0,
+              "checksUp": 0
+            },
+            {
+              "date": "<time>",
+              "status": "no-data",
+              "uptimePct": 0,
+              "checksTotal": 0,
+              "checksUp": 0
+            },
+            {
+              "date": "<time>",
+              "status": "no-data",
+              "uptimePct": 0,
+              "checksTotal": 0,
+              "checksUp": 0
+            },
+            {
+              "date": "<time>",
+              "status": "no-data",
+              "uptimePct": 0,
+              "checksTotal": 0,
+              "checksUp": 0
+            }
+          ],
+          "overallUptimePct": null
+        },
+        "rawBody": "{\"monitorId\":2,\"days\":[{\"date\":\"<time>\",\"status\":\"no-data\",\"uptimePct\":0,\"checksTotal\":0,\"checksUp\":0},{\"date\":\"<time>\",\"status\":\"no-data\",\"uptimePct\":0,\"checksTotal\":0,\"checksUp\":0},{\"date\":\"<time>\",\"status\":\"no-data\",\"uptimePct\":0,\"checksTotal\":0,\"checksUp\":0},{\"date\":\"<time>\",\"status\":\"no-data\",\"uptimePct\":0,\"checksTotal\":0,\"checksUp\":0},{\"date\":\"<time>\",\"status\":\"no-data\",\"uptimePct\":0,\"checksTotal\":0,\"checksUp\":0},{\"date\":\"<time>\",\"status\":\"no-data\",\"uptimePct\":0,\"checksTotal\":0,\"checksUp\":0},{\"date\":\"<time>\",\"status\":\"no-data\",\"uptimePct\":0,\"checksTotal\":0,\"checksUp\":0},{\"date\":\"<time>\",\"status\":\"no-data\",\"uptimePct\":0,\"checksTotal\":0,\"checksUp\":0},{\"date\":\"<time>\",\"status\":\"no-data\",\"uptimePct\":0,\"checksTotal\":0,\"checksUp\":0},{\"date\":\"<time>\",\"status\":\"no-data\",\"uptimePct\":0,\"checksTotal\":0,\"checksUp\":0},{\"date\":\"<time>\",\"status\":\"no-data\",\"uptimePct\":0,\"checksTotal\":0,\"checksUp\":0},{\"date\":\"<time>\",\"status\":\"no-data\",\"uptimePct\":0,\"checksTotal\":0,\"checksUp\":0},{\"date\":\"<time>\",\"status\":\"no-data\",\"uptimePct\":0,\"checksTotal\":0,\"checksUp\":0},{\"date\":\"<time>\",\"status\":\"no-data\",\"uptimePct\":0,\"checksTotal\":0,\"checksUp\":0}],\"overallUptimePct\":null}",
+        "auditDelta": 0,
+        "incidentDelta": 0
+      },
+      {
+        "role": "reader",
+        "kind": "slash",
+        "method": "GET",
+        "path": "/api/v1/bsp/public/monitor/2/uptime/?days=14",
+        "status": 404,
+        "location": null,
+        "contentType": "application/json",
+        "body": {
+          "error": "Not found"
+        },
+        "rawBody": "{\"error\":\"Not found\"}",
+        "auditDelta": 0,
+        "incidentDelta": 0
+      },
+      {
+        "role": "reader",
+        "kind": "wrong-method",
+        "method": "PUT",
+        "path": "/api/v1/bsp/public/monitor/2/uptime?days=14",
+        "status": 404,
+        "location": null,
+        "contentType": "application/json",
+        "body": {
+          "error": "Not found"
+        },
+        "rawBody": "{\"error\":\"Not found\"}",
+        "auditDelta": 0,
+        "incidentDelta": 0
+      },
+      {
+        "role": "reader",
+        "kind": "canonical",
+        "method": "GET",
         "path": "/api/v1/bsp/public/incidents/3",
         "status": 404,
         "location": null,
@@ -2785,6 +3827,746 @@
         "kind": "wrong-method",
         "method": "PUT",
         "path": "/api/v1/bsp/public/incidents?limit=1",
+        "status": 404,
+        "location": null,
+        "contentType": "application/json",
+        "body": {
+          "error": "Not found"
+        },
+        "rawBody": "{\"error\":\"Not found\"}",
+        "auditDelta": 0,
+        "incidentDelta": 0
+      },
+      {
+        "role": "operator",
+        "kind": "canonical",
+        "method": "GET",
+        "path": "/api/v1/bsp/public/incidents",
+        "status": 200,
+        "location": null,
+        "contentType": "application/json",
+        "body": [
+          {
+            "id": 3,
+            "title": "Published incident",
+            "status": "investigating",
+            "impact": "minor",
+            "draft": false,
+            "createdAt": "<time>",
+            "updatedAt": "<time>",
+            "resolvedAt": null,
+            "version": 1,
+            "componentIds": [
+              "public"
+            ],
+            "componentNames": {
+              "public": "Public service"
+            },
+            "updates": [
+              {
+                "incident_id": "published",
+                "id": 7,
+                "body": "Investigating",
+                "status": "investigating",
+                "postedAt": "<time>",
+                "incidentId": 3
+              }
+            ],
+            "startedAt": "<time>",
+            "autoMonitorId": null,
+            "monitorIds": [
+              1
+            ],
+            "monitorNames": {
+              "1": "Public service"
+            }
+          },
+          {
+            "id": 6,
+            "title": "No updates",
+            "status": "investigating",
+            "impact": "minor",
+            "draft": false,
+            "createdAt": "<time>",
+            "updatedAt": "<time>",
+            "resolvedAt": null,
+            "version": 1,
+            "componentIds": [
+              "public"
+            ],
+            "componentNames": {
+              "public": "Public service"
+            },
+            "updates": [],
+            "startedAt": "<time>",
+            "autoMonitorId": null,
+            "monitorIds": [
+              1
+            ],
+            "monitorNames": {
+              "1": "Public service"
+            }
+          },
+          {
+            "id": 5,
+            "title": "No linked service",
+            "status": "investigating",
+            "impact": "minor",
+            "draft": false,
+            "createdAt": "<time>",
+            "updatedAt": "<time>",
+            "resolvedAt": null,
+            "version": 1,
+            "componentIds": [],
+            "componentNames": {},
+            "updates": [],
+            "startedAt": "<time>",
+            "autoMonitorId": null,
+            "monitorIds": [],
+            "monitorNames": {}
+          }
+        ],
+        "rawBody": "[{\"id\":3,\"title\":\"Published incident\",\"status\":\"investigating\",\"impact\":\"minor\",\"draft\":false,\"createdAt\":\"<time>\",\"updatedAt\":\"<time>\",\"resolvedAt\":null,\"version\":1,\"componentIds\":[\"public\"],\"componentNames\":{\"public\":\"Public service\"},\"updates\":[{\"incident_id\":\"published\",\"id\":7,\"body\":\"Investigating\",\"status\":\"investigating\",\"postedAt\":\"<time>\",\"incidentId\":3}],\"startedAt\":\"<time>\",\"autoMonitorId\":null,\"monitorIds\":[1],\"monitorNames\":{\"1\":\"Public service\"}},{\"id\":6,\"title\":\"No updates\",\"status\":\"investigating\",\"impact\":\"minor\",\"draft\":false,\"createdAt\":\"<time>\",\"updatedAt\":\"<time>\",\"resolvedAt\":null,\"version\":1,\"componentIds\":[\"public\"],\"componentNames\":{\"public\":\"Public service\"},\"updates\":[],\"startedAt\":\"<time>\",\"autoMonitorId\":null,\"monitorIds\":[1],\"monitorNames\":{\"1\":\"Public service\"}},{\"id\":5,\"title\":\"No linked service\",\"status\":\"investigating\",\"impact\":\"minor\",\"draft\":false,\"createdAt\":\"<time>\",\"updatedAt\":\"<time>\",\"resolvedAt\":null,\"version\":1,\"componentIds\":[],\"componentNames\":{},\"updates\":[],\"startedAt\":\"<time>\",\"autoMonitorId\":null,\"monitorIds\":[],\"monitorNames\":{}}]",
+        "auditDelta": 0,
+        "incidentDelta": 0
+      },
+      {
+        "role": "operator",
+        "kind": "slash",
+        "method": "GET",
+        "path": "/api/v1/bsp/public/incidents/",
+        "status": 404,
+        "location": null,
+        "contentType": "application/json",
+        "body": {
+          "error": "Not found"
+        },
+        "rawBody": "{\"error\":\"Not found\"}",
+        "auditDelta": 0,
+        "incidentDelta": 0
+      },
+      {
+        "role": "operator",
+        "kind": "wrong-method",
+        "method": "PUT",
+        "path": "/api/v1/bsp/public/incidents",
+        "status": 404,
+        "location": null,
+        "contentType": "application/json",
+        "body": {
+          "error": "Not found"
+        },
+        "rawBody": "{\"error\":\"Not found\"}",
+        "auditDelta": 0,
+        "incidentDelta": 0
+      },
+      {
+        "role": "operator",
+        "kind": "canonical",
+        "method": "GET",
+        "path": "/api/v1/bsp/auth/me",
+        "status": 200,
+        "location": null,
+        "contentType": "application/json",
+        "body": {
+          "id": "<uuid>",
+          "email": "<redacted>",
+          "role": "operator",
+          "version": 1,
+          "serverTime": "<time>"
+        },
+        "rawBody": "{\"id\":\"<uuid>\",\"email\":\"<redacted>\",\"role\":\"operator\",\"version\":1,\"serverTime\":\"<time>\"}",
+        "auditDelta": 0,
+        "incidentDelta": 0
+      },
+      {
+        "role": "operator",
+        "kind": "slash",
+        "method": "GET",
+        "path": "/api/v1/bsp/auth/me/",
+        "status": 404,
+        "location": null,
+        "contentType": "application/json",
+        "body": {
+          "error": "Not found"
+        },
+        "rawBody": "{\"error\":\"Not found\"}",
+        "auditDelta": 0,
+        "incidentDelta": 0
+      },
+      {
+        "role": "operator",
+        "kind": "wrong-method",
+        "method": "PUT",
+        "path": "/api/v1/bsp/auth/me",
+        "status": 404,
+        "location": null,
+        "contentType": "application/json",
+        "body": {
+          "error": "Not found"
+        },
+        "rawBody": "{\"error\":\"Not found\"}",
+        "auditDelta": 0,
+        "incidentDelta": 0
+      },
+      {
+        "role": "operator",
+        "kind": "canonical",
+        "method": "GET",
+        "path": "/api/v1/bsp/public/incidents?limit=20",
+        "status": 200,
+        "location": null,
+        "contentType": "application/json",
+        "body": [
+          {
+            "id": 3,
+            "title": "Published incident",
+            "status": "investigating",
+            "impact": "minor",
+            "draft": false,
+            "createdAt": "<time>",
+            "updatedAt": "<time>",
+            "resolvedAt": null,
+            "version": 1,
+            "componentIds": [
+              "public"
+            ],
+            "componentNames": {
+              "public": "Public service"
+            },
+            "updates": [
+              {
+                "incident_id": "published",
+                "id": 7,
+                "body": "Investigating",
+                "status": "investigating",
+                "postedAt": "<time>",
+                "incidentId": 3
+              }
+            ],
+            "startedAt": "<time>",
+            "autoMonitorId": null,
+            "monitorIds": [
+              1
+            ],
+            "monitorNames": {
+              "1": "Public service"
+            }
+          },
+          {
+            "id": 6,
+            "title": "No updates",
+            "status": "investigating",
+            "impact": "minor",
+            "draft": false,
+            "createdAt": "<time>",
+            "updatedAt": "<time>",
+            "resolvedAt": null,
+            "version": 1,
+            "componentIds": [
+              "public"
+            ],
+            "componentNames": {
+              "public": "Public service"
+            },
+            "updates": [],
+            "startedAt": "<time>",
+            "autoMonitorId": null,
+            "monitorIds": [
+              1
+            ],
+            "monitorNames": {
+              "1": "Public service"
+            }
+          },
+          {
+            "id": 5,
+            "title": "No linked service",
+            "status": "investigating",
+            "impact": "minor",
+            "draft": false,
+            "createdAt": "<time>",
+            "updatedAt": "<time>",
+            "resolvedAt": null,
+            "version": 1,
+            "componentIds": [],
+            "componentNames": {},
+            "updates": [],
+            "startedAt": "<time>",
+            "autoMonitorId": null,
+            "monitorIds": [],
+            "monitorNames": {}
+          }
+        ],
+        "rawBody": "[{\"id\":3,\"title\":\"Published incident\",\"status\":\"investigating\",\"impact\":\"minor\",\"draft\":false,\"createdAt\":\"<time>\",\"updatedAt\":\"<time>\",\"resolvedAt\":null,\"version\":1,\"componentIds\":[\"public\"],\"componentNames\":{\"public\":\"Public service\"},\"updates\":[{\"incident_id\":\"published\",\"id\":7,\"body\":\"Investigating\",\"status\":\"investigating\",\"postedAt\":\"<time>\",\"incidentId\":3}],\"startedAt\":\"<time>\",\"autoMonitorId\":null,\"monitorIds\":[1],\"monitorNames\":{\"1\":\"Public service\"}},{\"id\":6,\"title\":\"No updates\",\"status\":\"investigating\",\"impact\":\"minor\",\"draft\":false,\"createdAt\":\"<time>\",\"updatedAt\":\"<time>\",\"resolvedAt\":null,\"version\":1,\"componentIds\":[\"public\"],\"componentNames\":{\"public\":\"Public service\"},\"updates\":[],\"startedAt\":\"<time>\",\"autoMonitorId\":null,\"monitorIds\":[1],\"monitorNames\":{\"1\":\"Public service\"}},{\"id\":5,\"title\":\"No linked service\",\"status\":\"investigating\",\"impact\":\"minor\",\"draft\":false,\"createdAt\":\"<time>\",\"updatedAt\":\"<time>\",\"resolvedAt\":null,\"version\":1,\"componentIds\":[],\"componentNames\":{},\"updates\":[],\"startedAt\":\"<time>\",\"autoMonitorId\":null,\"monitorIds\":[],\"monitorNames\":{}}]",
+        "auditDelta": 0,
+        "incidentDelta": 0
+      },
+      {
+        "role": "operator",
+        "kind": "slash",
+        "method": "GET",
+        "path": "/api/v1/bsp/public/incidents/?limit=20",
+        "status": 404,
+        "location": null,
+        "contentType": "application/json",
+        "body": {
+          "error": "Not found"
+        },
+        "rawBody": "{\"error\":\"Not found\"}",
+        "auditDelta": 0,
+        "incidentDelta": 0
+      },
+      {
+        "role": "operator",
+        "kind": "wrong-method",
+        "method": "PUT",
+        "path": "/api/v1/bsp/public/incidents?limit=20",
+        "status": 404,
+        "location": null,
+        "contentType": "application/json",
+        "body": {
+          "error": "Not found"
+        },
+        "rawBody": "{\"error\":\"Not found\"}",
+        "auditDelta": 0,
+        "incidentDelta": 0
+      },
+      {
+        "role": "operator",
+        "kind": "canonical",
+        "method": "GET",
+        "path": "/api/v1/bsp/capabilities",
+        "status": 200,
+        "location": null,
+        "contentType": "application/json",
+        "body": {
+          "supportedRoutes": [
+            "/admin/",
+            "/admin/monitors",
+            "/admin/incidents",
+            "/admin/maintenance",
+            "/admin/users",
+            "/admin/audit-log",
+            "/admin/system-health",
+            "/admin/delivery-history"
+          ],
+          "vault": false,
+          "monitorAuth": false,
+          "monitorRequest": false,
+          "subscriptions": false,
+          "notifications": false,
+          "actions": false,
+          "dependencies": true,
+          "templates": false,
+          "recurringMaintenance": false,
+          "retentionDays": 14,
+          "monitorModal": false
+        },
+        "rawBody": "{\"supportedRoutes\":[\"/admin/\",\"/admin/monitors\",\"/admin/incidents\",\"/admin/maintenance\",\"/admin/users\",\"/admin/audit-log\",\"/admin/system-health\",\"/admin/delivery-history\"],\"vault\":false,\"monitorAuth\":false,\"monitorRequest\":false,\"subscriptions\":false,\"notifications\":false,\"actions\":false,\"dependencies\":true,\"templates\":false,\"recurringMaintenance\":false,\"retentionDays\":14,\"monitorModal\":false}",
+        "auditDelta": 0,
+        "incidentDelta": 0
+      },
+      {
+        "role": "operator",
+        "kind": "slash",
+        "method": "GET",
+        "path": "/api/v1/bsp/capabilities/",
+        "status": 404,
+        "location": null,
+        "contentType": "application/json",
+        "body": {
+          "error": "Not found"
+        },
+        "rawBody": "{\"error\":\"Not found\"}",
+        "auditDelta": 0,
+        "incidentDelta": 0
+      },
+      {
+        "role": "operator",
+        "kind": "wrong-method",
+        "method": "PUT",
+        "path": "/api/v1/bsp/capabilities",
+        "status": 404,
+        "location": null,
+        "contentType": "application/json",
+        "body": {
+          "error": "Not found"
+        },
+        "rawBody": "{\"error\":\"Not found\"}",
+        "auditDelta": 0,
+        "incidentDelta": 0
+      },
+      {
+        "role": "operator",
+        "kind": "canonical",
+        "method": "GET",
+        "path": "/api/v1/bsp/public/locales",
+        "status": 200,
+        "location": null,
+        "contentType": "application/json",
+        "body": [],
+        "rawBody": "[]",
+        "auditDelta": 0,
+        "incidentDelta": 0
+      },
+      {
+        "role": "operator",
+        "kind": "slash",
+        "method": "GET",
+        "path": "/api/v1/bsp/public/locales/",
+        "status": 200,
+        "location": null,
+        "contentType": "application/json",
+        "body": {
+          "translations": {}
+        },
+        "rawBody": "{\"translations\":{}}",
+        "auditDelta": 0,
+        "incidentDelta": 0
+      },
+      {
+        "role": "operator",
+        "kind": "wrong-method",
+        "method": "PUT",
+        "path": "/api/v1/bsp/public/locales",
+        "status": 404,
+        "location": null,
+        "contentType": "application/json",
+        "body": {
+          "error": "Not found"
+        },
+        "rawBody": "{\"error\":\"Not found\"}",
+        "auditDelta": 0,
+        "incidentDelta": 0
+      },
+      {
+        "role": "operator",
+        "kind": "canonical",
+        "method": "GET",
+        "path": "/api/v1/bsp/public/locales/en",
+        "status": 200,
+        "location": null,
+        "contentType": "application/json",
+        "body": {
+          "translations": {}
+        },
+        "rawBody": "{\"translations\":{}}",
+        "auditDelta": 0,
+        "incidentDelta": 0
+      },
+      {
+        "role": "operator",
+        "kind": "slash",
+        "method": "GET",
+        "path": "/api/v1/bsp/public/locales/en/",
+        "status": 200,
+        "location": null,
+        "contentType": "application/json",
+        "body": {
+          "translations": {}
+        },
+        "rawBody": "{\"translations\":{}}",
+        "auditDelta": 0,
+        "incidentDelta": 0
+      },
+      {
+        "role": "operator",
+        "kind": "wrong-method",
+        "method": "PUT",
+        "path": "/api/v1/bsp/public/locales/en",
+        "status": 404,
+        "location": null,
+        "contentType": "application/json",
+        "body": {
+          "error": "Not found"
+        },
+        "rawBody": "{\"error\":\"Not found\"}",
+        "auditDelta": 0,
+        "incidentDelta": 0
+      },
+      {
+        "role": "operator",
+        "kind": "canonical",
+        "method": "GET",
+        "path": "/api/v1/bsp/public/monitor/1/uptime?days=14",
+        "status": 200,
+        "location": null,
+        "contentType": "application/json",
+        "body": {
+          "monitorId": 1,
+          "days": [
+            {
+              "date": "<time>",
+              "status": "no-data",
+              "uptimePct": 0,
+              "checksTotal": 0,
+              "checksUp": 0
+            },
+            {
+              "date": "<time>",
+              "status": "no-data",
+              "uptimePct": 0,
+              "checksTotal": 0,
+              "checksUp": 0
+            },
+            {
+              "date": "<time>",
+              "status": "no-data",
+              "uptimePct": 0,
+              "checksTotal": 0,
+              "checksUp": 0
+            },
+            {
+              "date": "<time>",
+              "status": "no-data",
+              "uptimePct": 0,
+              "checksTotal": 0,
+              "checksUp": 0
+            },
+            {
+              "date": "<time>",
+              "status": "no-data",
+              "uptimePct": 0,
+              "checksTotal": 0,
+              "checksUp": 0
+            },
+            {
+              "date": "<time>",
+              "status": "no-data",
+              "uptimePct": 0,
+              "checksTotal": 0,
+              "checksUp": 0
+            },
+            {
+              "date": "<time>",
+              "status": "no-data",
+              "uptimePct": 0,
+              "checksTotal": 0,
+              "checksUp": 0
+            },
+            {
+              "date": "<time>",
+              "status": "no-data",
+              "uptimePct": 0,
+              "checksTotal": 0,
+              "checksUp": 0
+            },
+            {
+              "date": "<time>",
+              "status": "no-data",
+              "uptimePct": 0,
+              "checksTotal": 0,
+              "checksUp": 0
+            },
+            {
+              "date": "<time>",
+              "status": "no-data",
+              "uptimePct": 0,
+              "checksTotal": 0,
+              "checksUp": 0
+            },
+            {
+              "date": "<time>",
+              "status": "no-data",
+              "uptimePct": 0,
+              "checksTotal": 0,
+              "checksUp": 0
+            },
+            {
+              "date": "<time>",
+              "status": "no-data",
+              "uptimePct": 0,
+              "checksTotal": 0,
+              "checksUp": 0
+            },
+            {
+              "date": "<time>",
+              "status": "no-data",
+              "uptimePct": 0,
+              "checksTotal": 0,
+              "checksUp": 0
+            },
+            {
+              "date": "<time>",
+              "status": "no-data",
+              "uptimePct": 0,
+              "checksTotal": 0,
+              "checksUp": 0
+            }
+          ],
+          "overallUptimePct": null
+        },
+        "rawBody": "{\"monitorId\":1,\"days\":[{\"date\":\"<time>\",\"status\":\"no-data\",\"uptimePct\":0,\"checksTotal\":0,\"checksUp\":0},{\"date\":\"<time>\",\"status\":\"no-data\",\"uptimePct\":0,\"checksTotal\":0,\"checksUp\":0},{\"date\":\"<time>\",\"status\":\"no-data\",\"uptimePct\":0,\"checksTotal\":0,\"checksUp\":0},{\"date\":\"<time>\",\"status\":\"no-data\",\"uptimePct\":0,\"checksTotal\":0,\"checksUp\":0},{\"date\":\"<time>\",\"status\":\"no-data\",\"uptimePct\":0,\"checksTotal\":0,\"checksUp\":0},{\"date\":\"<time>\",\"status\":\"no-data\",\"uptimePct\":0,\"checksTotal\":0,\"checksUp\":0},{\"date\":\"<time>\",\"status\":\"no-data\",\"uptimePct\":0,\"checksTotal\":0,\"checksUp\":0},{\"date\":\"<time>\",\"status\":\"no-data\",\"uptimePct\":0,\"checksTotal\":0,\"checksUp\":0},{\"date\":\"<time>\",\"status\":\"no-data\",\"uptimePct\":0,\"checksTotal\":0,\"checksUp\":0},{\"date\":\"<time>\",\"status\":\"no-data\",\"uptimePct\":0,\"checksTotal\":0,\"checksUp\":0},{\"date\":\"<time>\",\"status\":\"no-data\",\"uptimePct\":0,\"checksTotal\":0,\"checksUp\":0},{\"date\":\"<time>\",\"status\":\"no-data\",\"uptimePct\":0,\"checksTotal\":0,\"checksUp\":0},{\"date\":\"<time>\",\"status\":\"no-data\",\"uptimePct\":0,\"checksTotal\":0,\"checksUp\":0},{\"date\":\"<time>\",\"status\":\"no-data\",\"uptimePct\":0,\"checksTotal\":0,\"checksUp\":0}],\"overallUptimePct\":null}",
+        "auditDelta": 0,
+        "incidentDelta": 0
+      },
+      {
+        "role": "operator",
+        "kind": "slash",
+        "method": "GET",
+        "path": "/api/v1/bsp/public/monitor/1/uptime/?days=14",
+        "status": 404,
+        "location": null,
+        "contentType": "application/json",
+        "body": {
+          "error": "Not found"
+        },
+        "rawBody": "{\"error\":\"Not found\"}",
+        "auditDelta": 0,
+        "incidentDelta": 0
+      },
+      {
+        "role": "operator",
+        "kind": "wrong-method",
+        "method": "PUT",
+        "path": "/api/v1/bsp/public/monitor/1/uptime?days=14",
+        "status": 404,
+        "location": null,
+        "contentType": "application/json",
+        "body": {
+          "error": "Not found"
+        },
+        "rawBody": "{\"error\":\"Not found\"}",
+        "auditDelta": 0,
+        "incidentDelta": 0
+      },
+      {
+        "role": "operator",
+        "kind": "canonical",
+        "method": "GET",
+        "path": "/api/v1/bsp/public/monitor/2/uptime?days=14",
+        "status": 200,
+        "location": null,
+        "contentType": "application/json",
+        "body": {
+          "monitorId": 2,
+          "days": [
+            {
+              "date": "<time>",
+              "status": "no-data",
+              "uptimePct": 0,
+              "checksTotal": 0,
+              "checksUp": 0
+            },
+            {
+              "date": "<time>",
+              "status": "no-data",
+              "uptimePct": 0,
+              "checksTotal": 0,
+              "checksUp": 0
+            },
+            {
+              "date": "<time>",
+              "status": "no-data",
+              "uptimePct": 0,
+              "checksTotal": 0,
+              "checksUp": 0
+            },
+            {
+              "date": "<time>",
+              "status": "no-data",
+              "uptimePct": 0,
+              "checksTotal": 0,
+              "checksUp": 0
+            },
+            {
+              "date": "<time>",
+              "status": "no-data",
+              "uptimePct": 0,
+              "checksTotal": 0,
+              "checksUp": 0
+            },
+            {
+              "date": "<time>",
+              "status": "no-data",
+              "uptimePct": 0,
+              "checksTotal": 0,
+              "checksUp": 0
+            },
+            {
+              "date": "<time>",
+              "status": "no-data",
+              "uptimePct": 0,
+              "checksTotal": 0,
+              "checksUp": 0
+            },
+            {
+              "date": "<time>",
+              "status": "no-data",
+              "uptimePct": 0,
+              "checksTotal": 0,
+              "checksUp": 0
+            },
+            {
+              "date": "<time>",
+              "status": "no-data",
+              "uptimePct": 0,
+              "checksTotal": 0,
+              "checksUp": 0
+            },
+            {
+              "date": "<time>",
+              "status": "no-data",
+              "uptimePct": 0,
+              "checksTotal": 0,
+              "checksUp": 0
+            },
+            {
+              "date": "<time>",
+              "status": "no-data",
+              "uptimePct": 0,
+              "checksTotal": 0,
+              "checksUp": 0
+            },
+            {
+              "date": "<time>",
+              "status": "no-data",
+              "uptimePct": 0,
+              "checksTotal": 0,
+              "checksUp": 0
+            },
+            {
+              "date": "<time>",
+              "status": "no-data",
+              "uptimePct": 0,
+              "checksTotal": 0,
+              "checksUp": 0
+            },
+            {
+              "date": "<time>",
+              "status": "no-data",
+              "uptimePct": 0,
+              "checksTotal": 0,
+              "checksUp": 0
+            }
+          ],
+          "overallUptimePct": null
+        },
+        "rawBody": "{\"monitorId\":2,\"days\":[{\"date\":\"<time>\",\"status\":\"no-data\",\"uptimePct\":0,\"checksTotal\":0,\"checksUp\":0},{\"date\":\"<time>\",\"status\":\"no-data\",\"uptimePct\":0,\"checksTotal\":0,\"checksUp\":0},{\"date\":\"<time>\",\"status\":\"no-data\",\"uptimePct\":0,\"checksTotal\":0,\"checksUp\":0},{\"date\":\"<time>\",\"status\":\"no-data\",\"uptimePct\":0,\"checksTotal\":0,\"checksUp\":0},{\"date\":\"<time>\",\"status\":\"no-data\",\"uptimePct\":0,\"checksTotal\":0,\"checksUp\":0},{\"date\":\"<time>\",\"status\":\"no-data\",\"uptimePct\":0,\"checksTotal\":0,\"checksUp\":0},{\"date\":\"<time>\",\"status\":\"no-data\",\"uptimePct\":0,\"checksTotal\":0,\"checksUp\":0},{\"date\":\"<time>\",\"status\":\"no-data\",\"uptimePct\":0,\"checksTotal\":0,\"checksUp\":0},{\"date\":\"<time>\",\"status\":\"no-data\",\"uptimePct\":0,\"checksTotal\":0,\"checksUp\":0},{\"date\":\"<time>\",\"status\":\"no-data\",\"uptimePct\":0,\"checksTotal\":0,\"checksUp\":0},{\"date\":\"<time>\",\"status\":\"no-data\",\"uptimePct\":0,\"checksTotal\":0,\"checksUp\":0},{\"date\":\"<time>\",\"status\":\"no-data\",\"uptimePct\":0,\"checksTotal\":0,\"checksUp\":0},{\"date\":\"<time>\",\"status\":\"no-data\",\"uptimePct\":0,\"checksTotal\":0,\"checksUp\":0},{\"date\":\"<time>\",\"status\":\"no-data\",\"uptimePct\":0,\"checksTotal\":0,\"checksUp\":0}],\"overallUptimePct\":null}",
+        "auditDelta": 0,
+        "incidentDelta": 0
+      },
+      {
+        "role": "operator",
+        "kind": "slash",
+        "method": "GET",
+        "path": "/api/v1/bsp/public/monitor/2/uptime/?days=14",
+        "status": 404,
+        "location": null,
+        "contentType": "application/json",
+        "body": {
+          "error": "Not found"
+        },
+        "rawBody": "{\"error\":\"Not found\"}",
+        "auditDelta": 0,
+        "incidentDelta": 0
+      },
+      {
+        "role": "operator",
+        "kind": "wrong-method",
+        "method": "PUT",
+        "path": "/api/v1/bsp/public/monitor/2/uptime?days=14",
         "status": 404,
         "location": null,
         "contentType": "application/json",
