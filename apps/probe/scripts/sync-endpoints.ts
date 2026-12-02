@@ -4,7 +4,7 @@ import { pathToFileURL } from 'node:url'
 import { endpointFingerprint, parseEndpoints, parseOAuth2Providers, type Endpoint } from '../../worker/src/endpoint-config'
 import { storageBackend } from '../../worker/src/storage/selection'
 
-type Config = { env?: Record<string, { vars?: { ENDPOINTS?: string; OAUTH2_PROVIDERS?: string; STATUS_STORAGE_BACKEND?: string; BACKUPS_READY?: string; DATABASE_ID?: string }; d1_databases?: { binding: string; database_id: string }[]; vpc_services?: { binding: string; service_id: string }[]; services?: { binding: string; service: string; environment?: string; entrypoint?: string }[] }> }
+type Config = { name?: string; env?: Record<string, { name?: string; vars?: { ENDPOINTS?: string; OAUTH2_PROVIDERS?: string; STATUS_STORAGE_BACKEND?: string; BACKUPS_READY?: string; DATABASE_ID?: string }; d1_databases?: { binding: string; database_id: string }[]; vpc_services?: { binding: string; service_id: string }[]; services?: { binding: string; service: string; environment?: string; entrypoint?: string }[] }> }
 
 function sqlString(value: string): string { return `'${value.replaceAll("'", "''")}'` }
 
@@ -22,8 +22,15 @@ export async function buildSyncSql(board: Config, probe: Config, environment: st
   }
   const id = database(boardEnv)
   if (!id || id.startsWith('REPLACE_') || id !== database(probeEnv)) throw new Error('Worker D1 database IDs must match and be configured')
-  if (boardEnv.vars?.BACKUPS_READY === 'true' && backupWorker?.env?.[environment]?.vars?.DATABASE_ID !== id) {
-    throw new Error('Enabled backup Worker database ID must match the application database')
+  if (boardEnv.vars?.BACKUPS_READY === 'true') {
+    const backupEnv = backupWorker?.env?.[environment]
+    if (backupEnv?.vars?.DATABASE_ID !== id) throw new Error('Enabled backup Worker database ID must match the application database')
+    const name = backupEnv.name ?? (backupWorker?.name && `${backupWorker.name}-${environment}`)
+    const bindings = boardEnv.services?.filter(service => service.binding === 'BACKUPS') ?? []
+    const [target] = bindings
+    if (!name || bindings.length !== 1 || target?.service !== name || target.environment !== undefined || target.entrypoint !== undefined) {
+      throw new Error('BACKUPS binding must target the verified backup Worker for this environment')
+    }
   }
   const boardConfig = boardEnv.vars?.ENDPOINTS
   const probeConfig = probeEnv.vars?.ENDPOINTS
