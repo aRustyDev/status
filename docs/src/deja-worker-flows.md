@@ -15,16 +15,24 @@ flowchart LR
   G --> M[Monitoring API]
   M --> P[Probe and optional CAS]
   S & O & M & P --> D[(Shared D1: current)]
+  C[CAS helper: read path] --> D
+  P --> C
+  L[Standalone legacy: alternate deployment] --> D
+  X[Administrative migration, catalog sync, restore] --> D
   O --> B[Private backup Workflow] --> R[(Private R2)]
   O --> R
+  F -->|eligible live navigation failure| R
 ```
 
 ```mermaid
 flowchart LR
   G[Gateway and APIs] --> C[Scoped commands]
-  P[Probe and CAS] --> C
+  P[Probe] --> C
   G --> Q[Compartmentalized projections]
   P --> Q
+  CAS[CAS helper] --> Q
+  P --> CAS
+  F[Fallback Worker] --> R[(Private R2 snapshot)]
   C & Q --> A[Conditional private authority] --> D[(D1)]
   X[Drained administrative migration, sync, restore] --> D
 ```
@@ -39,7 +47,7 @@ The proposed command stems `identity`, `domain-command`, `observation`, `dispatc
 | Publish | Admin → operations → D1 mutation/audit/receipt and proposed event → reader/relay | Guard all side effects; delivery failure cannot undo publication. |
 | Machine draft | Proposed scoped machine caller → gateway adapter → authority → draft | Machine identity and tenant mapping are undecided; deny cross-tenant and unavailable policy. No route exists today. |
 | Maintenance | Admin → operations → guarded D1 command → probe/dispatch suppression | Drain egress for strict suppression; an in-flight request cannot be recalled. |
-| Monitor | Gateway → monitoring → probe → approved destination → fenced observation | Gatus owns synchronized monitors; unapproved, changed or stale targets fail closed. |
+| Monitor | Gateway → monitoring → manual probe → diagnostic only; scheduled probe → approved destination → fenced observation | Gatus owns synchronized monitors; unapproved, changed or stale targets fail closed. |
 | Delivery | Observation transaction → notification/action outbox → probe dispatch → approved provider | Webhook retries require receiver deduplication; email and actions have uncertain outcomes. |
 | Retention | Scheduled probe → age-based native cleanup and bounded terminal-job pruning | Page size for native cleanup is proposed; do not discard receipts inside replay/restore horizon. |
 | Backup/restore | Admin → operations → private backup Workflow → R2; operator restores isolated D1 | D1 and R2/audit are not atomic; fence all writers and egress, quarantine restored work. |
@@ -54,13 +62,15 @@ sequenceDiagram
   participant O as Operations / authority
   participant D as D1
   participant R as Reader
+  participant S as Status API / scoped projection
   H->>G: Authenticated draft or publish command
   G->>O: Role / resource authorized request
   O->>D: Guarded mutation, audit, receipt, proposed event
   D-->>O: Commit or conflict
   O-->>H: Result or existing receipt
   R->>G: Authenticated board read
-  G->>D: Current projection / causal read
+  G->>S: Authorized board read
+  S->>D: Current projection / causal read
 ```
 
 A machine command remains proposed and must authenticate independently of browser Origin. Visible BSP creation (`draft=false`) and explicit publish each atomically create their proposed event with version, applicable numeric alias, audit and receipt. Zero affected rows produce none. An exact replay returns the prior receipt and creates no second event. A lost commit reply is resolved through the receipt. Read from primary or use a causally propagated D1 bookmark; replica behavior requires qualification.
@@ -92,6 +102,9 @@ sequenceDiagram
   A->>M: Test check
   M->>P: Private test request
   P->>T: Approved, scoped request
+  P-->>M: Diagnostic result only; no persistence or dispatch
+  Note over P,D: Separately, scheduled runChecks executes due checks
+  P->>T: Scheduled approved check
   P->>D: Fenced observation and transition jobs
   P->>D: Claim eligible delivery
   P->>T: Send after current configuration checks
@@ -117,20 +130,46 @@ flowchart LR
 sequenceDiagram
   participant A as Administrator
   participant O as Operations
-  participant B as Backup Workflow
+  participant B as Backup Worker and Workflow
+  participant D as D1 audit
   participant R as Private R2
   participant F as Fallback
   A->>O: Request export
-  O->>B: Start private workflow
-  B->>R: Store export and manifest
-  O-->>A: 202; audit follows separately
+  O->>B: Start or reuse workflow and write marker
+  B-->>O: Private 202 with id
+  O->>D: Await backup audit
+  D-->>O: Audit result
+  O-->>A: 202 only after audit succeeds
+  B->>R: Asynchronously store export and manifest
   O->>R: Conditional ETag snapshot put
   F->>R: Read current snapshot after eligible live failure
   F-->>A: Protected last-good copy
 ```
 
-The backup download checks manifest and size; verification hashes the stream. Neither checksum protects against malicious replacement of both manifest and object. Exports omit Access, configuration, secrets and Gatus. Reconcile nontransactional audit, workflow and R2 outcomes. Restored pending jobs can repeat old effects; keep them quarantined until external receipts and ambiguous direct tests are reconciled. Existing snapshot is `fallback/current.json`, with conditional ETag write and last-good preservation; immutable generation/pointer is proposed. Vault values and verifier belong to D1 while the key is independently managed; check the original key against the restored verifier before resuming. See [backup](cloudflare-backups.md) and [fallback](cloudflare-static-fallback.md).
+If audit fails after private 202, the browser may see failure although the Workflow has launched. Retry the same actor and idempotency key; reconcile Workflow, marker and audit. The backup download checks manifest and size; verification hashes the stream. Neither checksum protects against malicious replacement of both manifest and object. Exports omit Access, configuration, secrets and Gatus. Reconcile nontransactional audit, workflow and R2 outcomes. Restored pending jobs can repeat old effects; keep them quarantined until external receipts and ambiguous direct tests are reconciled. Existing snapshot is `fallback/current.json`, with conditional ETag write and last-good preservation; immutable generation/pointer is proposed. Vault values and verifier belong to D1 while the key is independently managed; check the original key against the restored verifier before resuming. See [backup](cloudflare-backups.md) and [fallback](cloudflare-static-fallback.md).
 
 ## Provider and lifecycle qualification
 
 D1 batch is the atomic boundary; no transaction covers D1, R2 and external providers. [D1 replication](https://developers.cloudflare.com/d1/best-practices/read-replication/), [R2 consistency](https://developers.cloudflare.com/r2/reference/consistency/), [Workflow rules](https://developers.cloudflare.com/workflows/build/rules-of-workflows/) and [Queues delivery guarantees](https://developers.cloudflare.com/queues/reference/delivery-guarantees/) inform the design, not account-specific availability or quota. See [dated comparison](deja-microservices.md) for Durable Objects, KV and K2 alternatives. Independently bootstrap account, operator identity, state backend, secrets and recovery; provision and verify private bindings and Access before routes, and hold schedules/egress until smoke checks pass. Qualify self-service enablement, limits, recovery and deletion readback per account; provider-only intervention is an explicit deferred constraint, not an assumed dependency. Platform contracts with MaPi, Melange, Cygnus, Aethersprite and Fulcrum require jointly agreed identity, scope, schema, failure and ownership; none is required by the independent Access-based initial slice.
+
+## Existing private interfaces: verification contracts
+
+These describe the pinned implementation; the [authority contract](deja-worker-authority.md#minimum-binding-contract-for-the-proposed-authority) is a proposed replacement boundary.
+
+| Caller → private operation | Request | Response and failures |
+| --- | --- | --- |
+| Monitoring → probe `POST /test` | JSON `{checkId, checkVersion}` for saved checks, or `{endpointId, expectedStatus, advancedConfig?}` for an unsaved test; max 256,000 bytes. Unsaved auth and Vault headers are rejected. The approved registry fingerprint must match. | `200 {overall, steps, totalMs}` is diagnostic only, no observation or dispatch. Invalid input/destination `400`, oversized `413`, changed saved check or fingerprint `409`, storage `503`; caller bounds the private call to 12 seconds. Retry is a new external test, not a persisted result. |
+| Probe → CAS `POST /check` | Exactly `{checkId, checkVersion, credential}`; credential contains username, password, vaultId, secretId, version and nonce. Provider is derived from approved endpoint configuration, not accepted from the caller. | Proxies sanitized target status/body and strips sensitive headers; `502` has generic credential/authentication failure, storage `503`. Credential/current and approved destination are rechecked before each external stage. Treat timeout as an uncertain external request and never log credentials. |
+| Operations → backup `GET /health` | No body. | `200 {status:"ok"}` after bucket head; `503` on bucket failure. It does not prove export readiness. |
+| Operations → backup `GET /backups?cursor=` | Optional nonempty cursor up to 2048 characters. | `200 {backups, nextCursor}`; each row has id, createdAt and state, with size and sha256 for valid manifest; bad cursor `400`. |
+| Operations → backup `POST /backups` | Empty body; `x-backup-id` is 64 lowercase hex and `x-backup-created-at` is a 13-digit timestamp within the accepted window. Operations derives ID from actor and idempotency key. | `202 {id}` after Workflow create or reuse and marker write; invalid request `400`, start failure `503`. Operations then awaits audit before forwarding. Retry same actor and key if the outcome is uncertain. |
+| Operations → backup `GET /backups/{id}/verify` or `/download` | 64 lowercase hex ID, no body. | Verify: `200 {valid:true, createdAt, size}` after SHA-256; download: SQL stream with no-store and attachment headers after manifest/size checks. Missing manifest `404`, size/hash mismatch `409`; no checksum authenticity guarantee. |
+| Gateway → reader/admin UI asset binding | Forward the authorized request and path; admin routing rewrites its prefix. The asset Worker fetches `ASSETS`, with its configured SPA fallback for eligible paths. | Returns asset response or fallback asset; authorization is at gateway, not the asset binding. Test successful navigation/assets, missing asset, denial and compatible rollback. No UI asset binding grants domain access. |
+
+## Case-specific failure and recovery sequences
+
+1. **Fallback authorization and live failure:** validate Access first; an invalid or unavailable identity never receives a snapshot. Preview traffic bypasses fallback. Forward eligible navigation to gateway; only the documented live failure conditions trigger the protected R2 snapshot. A status API failure after successful HTML navigation is an API error, not proof that fallback served a snapshot. Missing/stale snapshot or R2 failure is surfaced; recovery returns to live only after a successful live check. Exercise denied Access, live failure, status failure, missing object and live recovery.
+2. **Machine-only draft:** proposed machine adapter validates issuer, audience, tenant, resource and draft-only scope; unavailable policy denies. Submit a versioned, idempotent draft command to authority; commit draft and receipt atomically. A reader projection excludes it. A machine lacking publish scope cannot publish, and no machine route is currently deployed. Test cross-tenant, duplicate and stale versions.
+3. **Uncertain direct send and redrive:** operations checks actor and current destination, sends synchronously, then attempts best-effort history. A timeout or lost reply can mean the provider accepted the send. Record uncertainty; do not automatically resend email or actions. An authorized operator examines provider evidence and destination/current policy before deciding whether to redrive; audit that decision. Webhook replay uses the same stable key only where the receiver deduplicates. Fence both direct tests and manual redrive during restore.
+4. **Retention:** scheduled probe deletes native observations older than 14 days and prunes eligible terminal delivery history in bounded batches. Verify cutoff and retained pending/claimed jobs; reconcile retention with restore and deduplication horizons before deleting receipts or proposed events. Proposed paging of native cleanup requires separate qualification.
+5. **Vault and snapshot reconciliation:** restore D1 only after all writers and egress are drained; verify the original external key against the restored verifier before reading secrets, and never initialize a replacement verifier over ciphertext. Reconcile secret versions, endpoint registry and external effects before releasing work. For snapshot publication, compare D1 audit and R2 ETag/object after partial failure; retain the last good object and repair or republish under authorization. Proposed immutable generations and pointer need their own reconciliation tests because D1 and R2 cannot commit atomically.

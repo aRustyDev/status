@@ -4,7 +4,7 @@ Phase 4 candidate; independent review pending. [Index](deja-workers.md) · [flow
 
 ## Existing role and exposure
 
-Private helper receives probe calls through `CAS_PROBE`; it reads check and credential-current state through write-capable `DB`. The inspected request path is not asserted to write. Probe passes a scoped credential snapshot and approved provider; private destination bindings may be needed.
+Private helper receives probe calls through `CAS_PROBE`; it reads check and credential-current state through write-capable `DB`. The inspected request path is not asserted to write. Probe passes `checkId`, `checkVersion` and a scoped credential snapshot; unrecognized fields, including caller-supplied provider fields, are rejected. The helper derives the provider from approved endpoint configuration. Private destination bindings may be needed.
 
 ## Proposed contract and qualification
 

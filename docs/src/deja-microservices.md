@@ -31,14 +31,16 @@ flowchart LR
   probe --> writer[Deja domain write authority - proposed]
   ops --> writer
   writer --> db[(D1 domain state and outboxes)]
-  read --> db
-  db --> delivery[Delivery / retention]
+  read --> projection[Scoped projection - proposed]
+  projection --> writer
+  delivery[Delivery / retention] --> writer
   delivery --> sinks[Approved email / HTTPS destinations]
   ops --> recovery[Private backup Workflow]
   recovery --> archive[(Private R2 exports)]
   ops -->|publish| snapshot
   gatus[Gatus source] --> sync[Deployment catalog synchronization]
-  sync --> writer
+  sync --> db
+  admin[Drained administrative migrations and restore] --> db
 ```
 
 Arrows are logical dependencies, not promises that all existing Workers call a single writer today. The fallback Worker calls the live gateway and validates Access before serving a protected snapshot on specified navigation failure; preview-header requests bypass fallback and go directly to the gateway; see [fallback](cloudflare-static-fallback.md). The operations and monitoring APIs and probe currently access the same D1 binding directly. A proposed machine route and platform publication outbox do not exist merely because they appear in this diagram.

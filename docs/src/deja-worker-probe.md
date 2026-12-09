@@ -4,7 +4,7 @@ Phase 4 candidate; independent review pending. [Index](deja-workers.md) · [flow
 
 ## Existing role and exposure
 
-The scheduled Worker uses shared `DB` for fenced observations, current state, atomic transition jobs, delivery claims and settlement and retention. Monitoring invokes its private test interface; `CAS_PROBE`, Vault key, `EMAIL`, approved endpoints and VPC bindings are optional dependencies.
+The scheduled Worker uses shared `DB` for fenced observations, current state, atomic transition jobs, delivery claims and settlement and retention. Monitoring invokes its private test interface, which returns diagnostics without persisting observations or dispatching; scheduled `runChecks` persists and dispatches.  `CAS_PROBE`, Vault key, `EMAIL`, approved endpoints and VPC bindings are optional dependencies.
 
 ## Proposed contract and qualification
 

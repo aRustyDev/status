@@ -4,7 +4,7 @@ Phase 4 candidate; independent review pending. [Index](deja-workers.md) · [flow
 
 ## Existing role and exposure
 
-Private operations binding `BACKUPS` reaches a Worker with `BACKUP_BUCKET` and `BACKUP_WORKFLOW`; Workflow concurrency is one. Export targets configured `DATABASE_ID`. Audit occurs after 202 and is not transactional. Download checks manifest and size; verify hashes the stream. A checksum does not protect against replacement of both object and manifest.
+Private operations binding `BACKUPS` reaches a Worker with `BACKUP_BUCKET` and `BACKUP_WORKFLOW`; Workflow concurrency is one. Export targets configured `DATABASE_ID`. The private service starts or reuses the Workflow, writes its marker and returns 202 to operations. Operations awaits its audit write before returning that response to the browser. Audit failure can mask an already launched Workflow; retry with the same actor and idempotency key. Audit and Workflow are not transactional. Download checks manifest and size; verify hashes the stream. A checksum does not protect against replacement of both object and manifest.
 
 ## Proposed contract and qualification
 
