@@ -1,6 +1,6 @@
 # Deja microservices: initial system design
 
-Status: revised phase 3 proposal, 2026-12-09, based on phase 2 analysis of Deja revision `4015e0508712f48750d0bc6280bb7291b97c9d62`; independent review is pending. This is not an approved decomposition or a deployment claim. See the [operation and seam inventory](deja-service-seams.md). Baseline: Deja repository commit `37165ea57e6878502f650db43133aaf5f37d103d`; the incorporated Better Status Page source is pinned in [UPSTREAM](UPSTREAM.md) at `5453e1b537de314c313270a24b1450f137b43a9c`. The Node and Cloudflare profiles are distinct; upstream features do not establish Cloudflare parity.
+Status: revised phase 3 proposal, 2026-12-09, based on phase 2 analysis of Deja revision `4015e0508712f48750d0bc6280bb7291b97c9d62`; phase 3 review was accepted for progression; phase 4 review is pending. This is not an approved decomposition or a deployment claim. See the [operation and seam inventory](deja-service-seams.md). Baseline: Deja repository commit `37165ea57e6878502f650db43133aaf5f37d103d`; the incorporated Better Status Page source is pinned in [UPSTREAM](UPSTREAM.md) at `5453e1b537de314c313270a24b1450f137b43a9c`. The Node and Cloudflare profiles are distinct; upstream features do not establish Cloudflare parity.
 
 ## Evidence and existing constraints
 

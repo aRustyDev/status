@@ -1,0 +1,15 @@
+# Deja Worker specification: Backup Worker and Workflow
+
+Phase 4 candidate; independent review pending. [Index](deja-workers.md) · [flows and contracts](deja-worker-flows.md) · [seams](deja-service-seams.md). Existing code: [pinned source](https://github.com/aRustyDev/status/tree/37165ea57e6878502f650db43133aaf5f37d103d/apps/backup).
+
+## Existing role and exposure
+
+Private operations binding `BACKUPS` reaches a Worker with `BACKUP_BUCKET` and `BACKUP_WORKFLOW`; Workflow concurrency is one. Export targets configured `DATABASE_ID`. Audit occurs after 202 and is not transactional. Download checks manifest and size; verify hashes the stream. A checksum does not protect against replacement of both object and manifest.
+
+## Proposed contract and qualification
+
+Keep signed URLs and content out of telemetry. Export may lock D1. Reconcile missing audit or objects and retry only idempotent steps. Restore in isolation after fencing all writers and egress; quarantine restored jobs and reconcile external receipts, credentials, Access, endpoints and Vault verifier. Configuration, keys, Access and Gatus are excluded. Qualify real export/restore, limits and cleanup.
+
+## Operations
+
+Record correlation, outcome, version and latency without credentials, bodies, signed URLs or sensitive content. Fail closed with generic dependency errors. Retry ambiguous effects only with documented deduplication or reconciliation. Verify bindings, configuration and dependencies before readiness; qualify account limits, permissions, rollback and isolated recovery. The Deja design lead owns unresolved decisions until an operational owner accepts them. See [flows](deja-worker-flows.md) for contracts and recovery.

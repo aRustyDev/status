@@ -1,6 +1,6 @@
 # Deja initial operation and seam inventory
 
-Status: revised phase 3 proposal based on phase 2 analysis of `4015e0508712f48750d0bc6280bb7291b97c9d62`; independent review is pending; read alongside [system design](deja-microservices.md). Each operation has a present owner and a proposed boundary. Current implementation semantics and limitations come from [storage](cloudflare-storage.md), [deployment](cloudflare-deployment.md), [notifications](cloudflare-notifications.md), [actions](cloudflare-actions.md), [backup](cloudflare-backups.md), and [fallback](cloudflare-static-fallback.md). This inventory does not assert a new service is deployed.
+Status: revised phase 3 proposal based on phase 2 analysis of `4015e0508712f48750d0bc6280bb7291b97c9d62`; phase 3 review was accepted for progression; phase 4 review is pending; read alongside [system design](deja-microservices.md). Each operation has a present owner and a proposed boundary. Current implementation semantics and limitations come from [storage](cloudflare-storage.md), [deployment](cloudflare-deployment.md), [notifications](cloudflare-notifications.md), [actions](cloudflare-actions.md), [backup](cloudflare-backups.md), and [fallback](cloudflare-static-fallback.md). This inventory does not assert a new service is deployed.
 
 | ID and operation | Entry → current owner → outcome | Proposed boundary and unresolved questions |
 | --- | --- | --- |
@@ -21,7 +21,7 @@ Access admission does not replace application authorization; operators can manag
 
 D1 batches are the supported atomic boundary, including guarded multi-record changes, audit and receipts when applicable. Probe acceptance can include notification and action transitions in the same batch. No transaction spans D1, R2 or a remote destination. A failed check or missing credential must not create a false successful delivery; a lost reply after commit needs a stable identity and receipt where supported. Restore can resurrect pending work and older credentials or endpoint references: quarantine and reconcile it before enabling schedules. No current test result establishes the behavior of every failure or replay across the proposed service boundaries.
 
-Initial open decisions are owned by the Deja design lead until named operational and platform owners accept them: command and event schemas; principal and tenant mapping; freshness and revocation; migration from shared D1 writers; capacity and ordering; delivery redrive; recovery objectives and independent bootstrap. Phase 2 compared deployment isolation and cost against atomicity and recorded dated provider sources in the [system design](deja-microservices.md); account-specific qualification, ownership and the independent phase 3 review remain open.
+Initial open decisions are owned by the Deja design lead until named operational and platform owners accept them: command and event schemas; principal and tenant mapping; freshness and revocation; migration from shared D1 writers; capacity and ordering; delivery redrive; recovery objectives and independent bootstrap. Phase 2 compared deployment isolation and cost against atomicity and recorded dated provider sources in the [system design](deja-microservices.md); account-specific qualification, ownership and phase 4 independent review remain open.
 
 
 ## Physical D1 writers and authority cutover
