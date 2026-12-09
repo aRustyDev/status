@@ -4,7 +4,7 @@ Phase 4 candidate; independent review pending. [Index](deja-workers.md) · [flow
 
 ## Existing role and exposure
 
-The Access-validating Worker uses `GATEWAY`, private `FALLBACK_BUCKET` and `ASSETS`; eligible navigation failures can serve `fallback/current.json`. Preview requests bypass fallback. Operations uses ETag conditional R2 put and retains the last good copy on failure; R2 and D1 audit are not atomic.
+The Worker uses `GATEWAY`, private `FALLBACK_BUCKET` and `ASSETS`. Preview-header requests bypass fallback first. For `GET /` accepting HTML it probes live gateway and then status: either 5xx, timeout or exception invokes Access validation before serving `fallback/current.json`; non-5xx unsuccessful responses propagate. Protected fallback paths also validate Access. Operations uses ETag conditional R2 put and retains the last good copy on failure; R2 and D1 audit are not atomic.
 
 ## Proposed contract and qualification
 

@@ -26,18 +26,26 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-  G[Gateway and APIs] --> C[Scoped commands]
-  P[Probe] --> C
-  G --> Q[Compartmentalized projections]
-  P --> Q
-  CAS[CAS helper] --> Q
-  P --> CAS
-  F[Fallback Worker] --> R[(Private R2 snapshot)]
-  C & Q --> A[Conditional private authority] --> D[(D1)]
+  F[Fallback Worker] --> G[Gateway]
+  F -->|protected fallback| R[(Private R2 snapshot)]
+  G --> S[Status API]
+  G --> O[Operations API]
+  G --> M[Monitoring API]
+  M --> P[Probe]
+  P --> CAS[CAS helper]
+  S --> SE[Status scoped entrypoint]
+  O --> OE[Operations scoped entrypoint]
+  M --> ME[Monitoring scoped entrypoint]
+  P --> PE[Probe scoped entrypoint]
+  CAS --> CE[CAS read-only entrypoint]
+  SE --> Q[Status board projection]
+  Q --> A[Conditional private authority]
+  OE & ME & PE & CE --> A
+  A --> D[(D1)]
   X[Drained administrative migration, sync, restore] --> D
 ```
 
-The proposed command stems `identity`, `domain-command`, `observation`, `dispatch` and `publication-relay`, and read stems `board-projection`, `monitor-projection` and `credential-current` are labels for unagreed contracts, not existing routes. Each must identify authenticated caller, audience, resource scope, schema compatibility, version and redaction. Never expose generic SQL or Vault plaintext via projections. Authorized commands need explicit denial, conflict, unavailable and retry behavior; same-key same-hash replay returns a receipt where supported, and conflicting use rejects. Identity upserts from all human APIs and gateway auth/me must migrate. Administrative writers require explicit stop, drain and target verification.
+The proposed command stems `identity`, `domain-command`, `observation`, `dispatch` and `publication-relay`, and read stems `board-projection`, `monitor-projection` and `credential-current` are labels for unagreed contracts, not existing routes. Per-role named entrypoints restrict the available operations; the authority independently authenticates and authorizes the end user, with audience, resource scope, schema compatibility, version and redaction. Never expose generic SQL or Vault plaintext via projections. Authorized commands need explicit denial, conflict, unavailable and retry behavior; same-key same-hash replay returns a receipt where supported, and conflicting use rejects. Identity upserts from all human APIs and gateway auth/me must migrate. Administrative writers require explicit stop, drain and target verification.
 
 ## Overall operation map
 
@@ -159,7 +167,7 @@ These describe the pinned implementation; the [authority contract](deja-worker-a
 | Caller → private operation | Request | Response and failures |
 | --- | --- | --- |
 | Monitoring → probe `POST /test` | JSON `{checkId, checkVersion}` for saved checks, or `{endpointId, expectedStatus, advancedConfig?}` for an unsaved test; max 256,000 bytes. Unsaved auth and Vault headers are rejected. The approved registry fingerprint must match. | `200 {overall, steps, totalMs}` is diagnostic only, no observation or dispatch. Invalid input/destination `400`, oversized `413`, changed saved check or fingerprint `409`, storage `503`; caller bounds the private call to 12 seconds. Retry is a new external test, not a persisted result. |
-| Probe → CAS `POST /check` | Exactly `{checkId, checkVersion, credential}`; credential contains username, password, vaultId, secretId, version and nonce. Provider is derived from approved endpoint configuration, not accepted from the caller. | Proxies sanitized target status/body and strips sensitive headers; `502` has generic credential/authentication failure, storage `503`. Credential/current and approved destination are rechecked before each external stage. Treat timeout as an uncertain external request and never log credentials. |
+| Probe → CAS `POST /check` | Exactly `{checkId, checkVersion, credential}`; credential contains username, password, vaultId, secretId, version and nonce. Provider is derived from approved endpoint configuration, not accepted from the caller. | Proxies target status and body unchanged and filters sensitive headers; the body can contain sensitive target content and must not be logged; `502` has generic credential/authentication failure, storage `503`. Credential/current and approved destination are rechecked before each external stage. Treat timeout as an uncertain external request and never log credentials. |
 | Operations → backup `GET /health` | No body. | `200 {status:"ok"}` after bucket head; `503` on bucket failure. It does not prove export readiness. |
 | Operations → backup `GET /backups?cursor=` | Optional nonempty cursor up to 2048 characters. | `200 {backups, nextCursor}`; each row has id, createdAt and state, with size and sha256 for valid manifest; bad cursor `400`. |
 | Operations → backup `POST /backups` | Empty body; `x-backup-id` is 64 lowercase hex and `x-backup-created-at` is a 13-digit timestamp within the accepted window. Operations derives ID from actor and idempotency key. | `202 {id}` after Workflow create or reuse and marker write; invalid request `400`, start failure `503`. Operations then awaits audit before forwarding. Retry same actor and key if the outcome is uncertain. |
@@ -168,8 +176,8 @@ These describe the pinned implementation; the [authority contract](deja-worker-a
 
 ## Case-specific failure and recovery sequences
 
-1. **Fallback authorization and live failure:** validate Access first; an invalid or unavailable identity never receives a snapshot. Preview traffic bypasses fallback. Forward eligible navigation to gateway; only the documented live failure conditions trigger the protected R2 snapshot. A status API failure after successful HTML navigation is an API error, not proof that fallback served a snapshot. Missing/stale snapshot or R2 failure is surfaced; recovery returns to live only after a successful live check. Exercise denied Access, live failure, status failure, missing object and live recovery.
+1. **Fallback authorization and live failure:** preview-header requests bypass fallback first and go directly to gateway, even for an invalid selector. For non-preview `GET /` accepting HTML, the Worker probes the live gateway with a five-second deadline. A non-5xx unsuccessful live response propagates; on live success it probes `/api/v1/bsp/public/status` with the same deadline. A successful status returns live HTML, while a non-5xx unsuccessful status propagates. Either probe timing out, throwing or returning 5xx triggers protected fallback, which independently validates Access before reading R2; invalid identity receives 401 and a missing or invalid copy receives 503. Other requests go to the gateway, except protected fallback paths which validate Access. Exercise preview bypass, denied Access, live and status 4xx/5xx, both timeouts, missing object and live recovery.
 2. **Machine-only draft:** proposed machine adapter validates issuer, audience, tenant, resource and draft-only scope; unavailable policy denies. Submit a versioned, idempotent draft command to authority; commit draft and receipt atomically. A reader projection excludes it. A machine lacking publish scope cannot publish, and no machine route is currently deployed. Test cross-tenant, duplicate and stale versions.
-3. **Uncertain direct send and redrive:** operations checks actor and current destination, sends synchronously, then attempts best-effort history. A timeout or lost reply can mean the provider accepted the send. Record uncertainty; do not automatically resend email or actions. An authorized operator examines provider evidence and destination/current policy before deciding whether to redrive; audit that decision. Webhook replay uses the same stable key only where the receiver deduplicates. Fence both direct tests and manual redrive during restore.
+3. **Uncertain direct send and queued redrive:** an authorized channel test checks the current channel version, audits, sends synchronously, then attempts best-effort history. A timeout or lost reply can mean the provider accepted the send. This direct test has no queued job to redrive: examine provider evidence and current destination/policy before an authorized operator initiates a separately audited new test, recognizing it may duplicate the external effect. Separately, manual notification redrive applies only to an eligible queued delivery: check readiness, current endpoint and fingerprint, and guarded eligibility before resetting the job. It is not a replay of a channel test. Webhook retries use a stable key only where the receiver deduplicates; do not blindly replay uncertain email or actions. Fence direct tests and queued redrive during restore.
 4. **Retention:** scheduled probe deletes native observations older than 14 days and prunes eligible terminal delivery history in bounded batches. Verify cutoff and retained pending/claimed jobs; reconcile retention with restore and deduplication horizons before deleting receipts or proposed events. Proposed paging of native cleanup requires separate qualification.
 5. **Vault and snapshot reconciliation:** restore D1 only after all writers and egress are drained; verify the original external key against the restored verifier before reading secrets, and never initialize a replacement verifier over ciphertext. Reconcile secret versions, endpoint registry and external effects before releasing work. For snapshot publication, compare D1 audit and R2 ETag/object after partial failure; retain the last good object and repair or republish under authorization. Proposed immutable generations and pointer need their own reconciliation tests because D1 and R2 cannot commit atomically.
