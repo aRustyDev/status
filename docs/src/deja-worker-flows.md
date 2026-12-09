@@ -2,6 +2,8 @@
 
 Phase 4 candidate; independent review pending. Read the [Worker index](deja-workers.md), [seam inventory](deja-service-seams.md) and [system design](deja-microservices.md). Diagrams are accompanied by text because the current Astro site does not render Mermaid. All target interfaces and platform integrations below are proposed. Existing source is pinned at [Deja revision 37165ea](https://github.com/aRustyDev/status/tree/37165ea57e6878502f650db43133aaf5f37d103d).
 
+See the [data lifecycle inventory](deja-data-flows.md) and [Cloudflare permissions inventory](deja-cloudflare-permissions.md).
+
 ## Physical architecture and confinement
 
 Today the gateway calls UI and API Workers; operations, monitoring, status and probe can write the same D1. CAS holds a write-capable D1 binding even though its inspected path reads. Standalone legacy can also write when deployed; migrations, catalog synchronization and restore are administrative writers. The target confines runtime writes to a conditional authority only after every other raw D1 binding is removed. Scoped board, monitor and credential projections are distinct private interfaces, not unrestricted database reads.
@@ -34,16 +36,20 @@ flowchart LR
   M --> P[Probe]
   P --> CAS[CAS helper]
   S --> SE[Status scoped entrypoint]
+  S --> IE[Identity upsert entrypoint]
+  L[Proposed publication relay] --> LE[Relay scoped entrypoint]
   O --> OE[Operations scoped entrypoint]
   M --> ME[Monitoring scoped entrypoint]
   P --> PE[Probe scoped entrypoint]
   CAS --> CE[CAS read-only entrypoint]
   SE --> Q[Status board projection]
   Q --> A[Conditional private authority]
-  OE & ME & PE & CE --> A
+  OE & ME & PE & CE & IE & LE --> A
   A --> D[(D1)]
   X[Drained administrative migration, sync, restore] --> D
 ```
+
+In the target, the Status API reaches both the scoped board projection and the identity-upsert entrypoint. The proposed relay reaches its own scoped entrypoint for publication claims and settlement. The publication sequence distinguishes the Status API, projection and authority; its D1 projection path is target behavior, not a claim about the current physical deployment.
 
 The proposed command stems `identity`, `domain-command`, `observation`, `dispatch` and `publication-relay`, and read stems `board-projection`, `monitor-projection` and `credential-current` are labels for unagreed contracts, not existing routes. Per-role named entrypoints restrict the available operations; the authority independently authenticates and authorizes the end user, with audience, resource scope, schema compatibility, version and redaction. Never expose generic SQL or Vault plaintext via projections. Authorized commands need explicit denial, conflict, unavailable and retry behavior; same-key same-hash replay returns a receipt where supported, and conflicting use rejects. Identity upserts from all human APIs and gateway auth/me must migrate. Administrative writers require explicit stop, drain and target verification.
 
@@ -70,7 +76,9 @@ sequenceDiagram
   participant O as Operations / authority
   participant D as D1
   participant R as Reader
-  participant S as Status API / scoped projection
+  participant S as Status API
+  participant Q as Scoped board projection
+  participant A as Conditional authority
   H->>G: Authenticated draft or publish command
   G->>O: Role / resource authorized request
   O->>D: Guarded mutation, audit, receipt, proposed event
@@ -78,7 +86,9 @@ sequenceDiagram
   O-->>H: Result or existing receipt
   R->>G: Authenticated board read
   G->>S: Authorized board read
-  S->>D: Current projection / causal read
+  S->>Q: Scoped board read
+  Q->>A: Authorized projection request
+  A->>D: Current projection / causal read
 ```
 
 A machine command remains proposed and must authenticate independently of browser Origin. Visible BSP creation (`draft=false`) and explicit publish each atomically create their proposed event with version, applicable numeric alias, audit and receipt. Zero affected rows produce none. An exact replay returns the prior receipt and creates no second event. A lost commit reply is resolved through the receipt. Read from primary or use a causally propagated D1 bookmark; replica behavior requires qualification.
