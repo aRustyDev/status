@@ -1,6 +1,6 @@
 # Deja initial operation and seam inventory
 
-Status: proposed phase 1 boundaries; read alongside [system design](deja-microservices.md). Each operation has a present owner and a proposed boundary. Current implementation semantics and limitations come from [storage](cloudflare-storage.md), [deployment](cloudflare-deployment.md), [notifications](cloudflare-notifications.md), [actions](cloudflare-actions.md), [backup](cloudflare-backups.md), and [fallback](cloudflare-static-fallback.md). This inventory does not assert a new service is deployed.
+Status: revised phase 3 proposal based on phase 2 analysis of `4015e0508712f48750d0bc6280bb7291b97c9d62`; independent review is pending; read alongside [system design](deja-microservices.md). Each operation has a present owner and a proposed boundary. Current implementation semantics and limitations come from [storage](cloudflare-storage.md), [deployment](cloudflare-deployment.md), [notifications](cloudflare-notifications.md), [actions](cloudflare-actions.md), [backup](cloudflare-backups.md), and [fallback](cloudflare-static-fallback.md). This inventory does not assert a new service is deployed.
 
 | ID and operation | Entry → current owner → outcome | Proposed boundary and unresolved questions |
 | --- | --- | --- |
@@ -20,4 +20,30 @@ Access admission does not replace application authorization; operators can manag
 
 D1 batches are the supported atomic boundary, including guarded multi-record changes, audit and receipts when applicable. Probe acceptance can include notification and action transitions in the same batch. No transaction spans D1, R2 or a remote destination. A failed check or missing credential must not create a false successful delivery; a lost reply after commit needs a stable identity and receipt where supported. Restore can resurrect pending work and older credentials or endpoint references: quarantine and reconcile it before enabling schedules. No current test result establishes the behavior of every failure or replay across the proposed service boundaries.
 
-Initial open decisions are owned by the Deja design lead until named operational and platform owners accept them: command and event schemas; principal and tenant mapping; freshness and revocation; migration from shared D1 writers; capacity and ordering; delivery redrive; recovery objectives and independent bootstrap. Phase 2 must compare deployment isolation and cost against atomicity, validate current provider guarantees with dated primary sources, and either qualify self-service lifecycle paths or narrow the supported envelope.
+Initial open decisions are owned by the Deja design lead until named operational and platform owners accept them: command and event schemas; principal and tenant mapping; freshness and revocation; migration from shared D1 writers; capacity and ordering; delivery redrive; recovery objectives and independent bootstrap. Phase 2 compared deployment isolation and cost against atomicity and recorded dated provider sources in the [system design](deja-microservices.md); account-specific qualification, ownership and the independent phase 3 review remain open.
+
+
+## Physical D1 writers and authority cutover
+
+| Actor at the baseline | Actual or possible write path | Future treatment |
+| --- | --- | --- |
+| Operations API and standalone legacy board Worker | Identity upserts, domain/admin mutations, audit, receipts, configuration and fallback audit. The standalone board is an alternate deployment, not an additional assertion about staging. | Route identity and mutation commands to authority; keep role and receipt semantics. |
+| Monitoring API | Identity upserts and monitor configuration mutations; calls the private probe for tests. | Route identity and monitor commands to authority; executor cannot approve targets. |
+| Status API | Human identity upserts despite status-domain reads. | Move upsert to authority and use a confined projection interface. |
+| Scheduled probe Worker | Fenced observations, current state, transition jobs, dispatch claims and settlements, and bounded pruning. | Submit fenced results and claim/complete commands; separate executor only after safe cutover. |
+| CAS helper Worker | Has a write-capable D1 binding but its inspected request path reads check and credential-current state; no current mutation is asserted. | Replace raw binding with scoped reads before claiming runtime write confinement. |
+| Deployment operator and tooling | D1 migrations, endpoint-registry synchronization and Gatus catalog reconciliation write directly; imports/restores also write outside runtime. Gatus remains source owner. | Serialize and fence as explicit administrative exceptions; drain affected runtime writers and verify target identity. |
+
+Sources are [storage](cloudflare-storage.md), [deployment](cloudflare-deployment.md), [backup](cloudflare-backups.md), `apps/worker/src/index.ts`, `apps/probe/src/index.ts`, and `apps/probe/src/cas-worker.ts` at the baseline. A runtime binding grants physical write capability even if its inspected path only reads; inventory is not proof of live deployment or enabled features. The migration sequence and atomicity requirements are in the [system design](deja-microservices.md).
+
+## Contract and failure obligations
+
+| Crossing | Producer → consumer and ownership | Required behavior and unresolved qualification |
+| --- | --- | --- |
+| Human or machine command | Access or proposed machine adapter → Deja authority; verified principal and tenant are mapped to a Deja resource and operation. | Deny cross-tenant access and stale or unavailable policy according to an explicit fail-closed policy; check revocation races. Machine contract and issuer are provisional ([#20](https://github.com/aRustyDev/status/issues/20), [#62](https://github.com/aRustyDev/status/issues/62)). A duplicate key with identical hash returns its receipt; a conflicting replay is rejected where idempotency is supported. |
+| Publication | Authority → proposed durable outbox → relay → independently owned consumer. | One guarded batch contains mutation, version, applicable audit/receipt and event; no event for a zero-row mutation. Stable ID, deduplication, revision ordering and retention survive lost acknowledgements, consumer crashes and restore. Define schema and compatibility windows jointly. |
+| Probe and egress | Approved configuration → executor → authority → approved target or dispatcher. | Final checks cover enabled state, version, fingerprint, slot, credential and destination. Late results cannot replace newer state. A final check cannot retract an in-flight request: strict revocation or maintenance suppression requires stopping and draining egress. Approved HTTPS destinations and Gatus ownership remain unchanged. |
+| Recovery and fallback | Operator → backup/restore and snapshot publication; external systems retain independent state. | Quarantine restored jobs and reconcile external receipts before enabling schedules; an ambiguous send is not safe to replay blindly. Publish immutable fallback objects and reconcile partial D1 audit and R2 pointer updates. |
+| Cross-project pilot | MaPi identity, Melange policy, Cygnus secrets, Aethersprite delivery and Fulcrum flags → Deja-owned operation and data. | These are provisional contracts, not deployed dependencies. Agree identifiers, schemas, principals, scopes, versions, availability, retry and ownership; the Access-based initial slice stays independently operable. |
+
+Read-your-writes requires a primary read or causally propagated D1 bookmark when replicas are introduced. A delivery outage cannot roll back an already committed publication. Capacity, provider availability and account-specific lifecycle guarantees are unverified; the transport alternatives, source dates and self-service bootstrap constraints are recorded in the [system design](deja-microservices.md).
