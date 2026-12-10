@@ -60,7 +60,7 @@ Each task in this document inherits the following independently verifiable pre-,
 
 ### T-PROBE — Monitor and observation fencing
 
-**Dependencies:** T-CAPACITY; T-BOOT for isolated execution. **Action:** implement approved endpoint and scope admission and effect-time checks, configuration version/fingerprint and slot fencing, atomic observation/transition, diagnostic-only manual tests, bounded timeout and failure handling. Keep Gatus-owned monitors read-only. **Acceptance:** isolated disable, retarget, duplicate, late result, fault and timeout cases cannot commit stale or duplicate observations; commit one maintenance window and prove that same window appears correctly to the reader and changes probe behavior both during and after it; manual tests cause no observation or delivery. Source: [W-006 / #151](https://github.com/aRustyDev/status/issues/151), [Monitoring](deja-worker-monitoring-api.md), [Probe](deja-worker-probe.md).
+**Dependencies:** T-CAPACITY and T-BOOT; T-READ and T-WRITE are operational prerequisites for the cross-component maintenance acceptance, not new historical W-006 issue edges. **Action:** implement approved endpoint and scope admission and effect-time checks, configuration version/fingerprint and slot fencing, atomic observation/transition, diagnostic-only manual tests, bounded timeout and failure handling. Keep Gatus-owned monitors read-only. **Acceptance:** isolated disable, retarget, duplicate, late result, fault and timeout cases cannot commit stale or duplicate observations; commit one maintenance window and prove that same window appears correctly to the reader and changes probe behavior both during and after it; manual tests cause no observation or delivery. Source: [W-006 / #151](https://github.com/aRustyDev/status/issues/151), [Monitoring](deja-worker-monitoring-api.md), [Probe](deja-worker-probe.md).
 
 <a id="t-delivery"></a>
 
@@ -194,6 +194,26 @@ Each task in this document inherits the following independently verifiable pre-,
 
 **Dependencies:** for an enabled real replacement, its relevant qualification; T-RELEASE only where old assets are involved. Synthetic fixtures can instead retire independently under T-RETIRE-FIX. **Action:** maintain inventory linking every temporary variant, mock, restore target, credential, lease and fixture to its owning task, replacement criterion and retention policy. Replace mock sinks only after T-DELIVERY, mock CAS after T-CAS, mock backup/fallback after T-BACKUP/T-FALLBACK, real relay only after T-RELAY's independent consumer acknowledgments, and preview variant after T-PREVIEW lease retirement. Isolated restore target deletion additionally requires recovery-owner authorization. **Acceptance:** a per-resource receipt records replacement, stop/drain/reconcile, revocation, deletion and scoped readback, or named retained copy and approved expiry. Preserve shared dispatcher and D1; provider/recipient disposal remains unproven without independent evidence.
 
+## Historical issue receipt rule
+
+For **every W-001–W-013**, the owning task must pin the issue acceptance criteria and revision used, enumerate each criterion in the qualification receipt, and link it to observable evidence from the actual candidate, environment and configuration. Include results, exclusions and evidence scope; cited scenarios in this document are highlights, not a substitute for the complete pinned criteria. Any missing, failed, untested or out-of-scope criterion yields a **subset receipt**, not full issue qualification. Preserve the captured historical status-plan issue index and acceptance criteria as the baseline, and record any authorized later issue-scope decision separately. Prior captures alone cannot qualify a new candidate. Full receipts must also satisfy the historical direct blockers listed below; a narrowed pilot cannot claim W-010, W-011 or W-012.
+
+| Pinned issue | Task owning full criterion-to-evidence mapping |
+| --- | --- |
+| [W-001 / #146](https://github.com/aRustyDev/status/issues/146) | [T-WIRE](#t-wire) |
+| [W-002 / #147](https://github.com/aRustyDev/status/issues/147) | [T-CAPACITY](#t-capacity) |
+| [W-003 / #148](https://github.com/aRustyDev/status/issues/148) | [T-DNS](#t-dns) |
+| [W-004 / #149](https://github.com/aRustyDev/status/issues/149) | [T-READ](#t-read) |
+| [W-005 / #150](https://github.com/aRustyDev/status/issues/150) | [T-WRITE](#t-write) |
+| [W-006 / #151](https://github.com/aRustyDev/status/issues/151) | [T-PROBE](#t-probe) |
+| [W-007 / #152](https://github.com/aRustyDev/status/issues/152) | [T-DELIVERY](#t-delivery) |
+| [W-008 / #153](https://github.com/aRustyDev/status/issues/153) | [T-HEARTBEAT](#t-heartbeat) |
+| [W-009 / #154](https://github.com/aRustyDev/status/issues/154) | [T-HISTORY](#t-history) |
+| [W-010 / #155](https://github.com/aRustyDev/status/issues/155) | [T-HOSTED](#t-hosted) |
+| [W-011 / #156](https://github.com/aRustyDev/status/issues/156) | [T-RECOVER](#t-recover) |
+| [W-012 / #158](https://github.com/aRustyDev/status/issues/158) | [T-RELEASE](#t-release) |
+| [W-013 / #157](https://github.com/aRustyDev/status/issues/157) | [T-PARITY](#t-parity) |
+
 ## Worker and stage coverage
 
 Each cell names the serving component or deferred state and links to the independently verifiable tasks above. Stage evidence includes [T-BOOT](#t-boot), [T-OBSERVE](#t-observe) for each enabled flow, and the cleanup contract for every cell. Prototype fixture receipts and actual-resource qualification receipts are distinct. Optional entries gate only their enablement. Production applies [T-RECOVER](#t-recover) and [T-RELEASE](#t-release) to the qualified release, with [T-PARITY](#t-parity) separate.
@@ -222,7 +242,7 @@ Each cell names the serving component or deferred state and links to the indepen
 
 **PoC exit:** [T-BOOT](#t-boot), [T-SEC](#t-sec), [T-POC](#t-poc) and [T-OBSERVE](#t-observe) produce distinct local and hosted synthetic receipts. Background roles remain disabled; [T-RETIRE-FIX](#t-retire-fix) retires completed PoC fixtures. No full W-001, W-004 or W-005 receipt is implied.
 
-**Prototype exit:** [T-WIRE](#t-wire), full [T-READ](#t-read) and [T-WRITE](#t-write), [T-CAPACITY](#t-capacity), [T-PROBE](#t-probe), [T-VAULT](#t-vault), isolated [T-DELIVERY](#t-delivery), [T-BACKUP-FIX](#t-backup-fix) and [T-FALLBACK-FIX](#t-fallback-fix), plus [T-OBSERVE](#t-observe) for fixture flows produce stage-scoped receipts. The delivery fixture is a subset of W-007, not its full qualification. Verify the same committed maintenance window in reader and probe, strict in-flight drain and launch ambiguity. Local JWT evidence does not establish hosted Access. Retire fixtures independently through [T-RETIRE-FIX](#t-retire-fix); actual-resource backup or fallback is not a Prototype prerequisite.
+**Prototype exit:** [T-WIRE](#t-wire), full [T-READ](#t-read) and [T-WRITE](#t-write), [T-CAPACITY](#t-capacity), [T-PROBE](#t-probe), [T-VAULT](#t-vault), isolated [T-DELIVERY](#t-delivery) and [T-HISTORY](#t-history) retention fixture receipts, [T-BACKUP-FIX](#t-backup-fix) and [T-FALLBACK-FIX](#t-fallback-fix), plus [T-OBSERVE](#t-observe) for fixture flows produce stage-scoped receipts. The delivery fixture is a subset of W-007, not its full qualification. Verify the same committed maintenance window in reader and probe, strict in-flight drain and launch ambiguity. Local JWT evidence does not establish hosted Access. Retire fixtures independently through [T-RETIRE-FIX](#t-retire-fix); actual-resource backup or fallback is not a Prototype prerequisite.
 
 **MVP exit:** record scope, accepted owners, candidate, workload and [T-OBSERVE](#t-observe) evidence. Enable each actual capability only after its own qualification; [T-BACKUP](#t-backup) and [T-FALLBACK](#t-fallback) have separate actual-resource receipts. Full W-010 requires [T-HOSTED](#t-hosted) and all its dependencies; a narrowed pilot leaves it unmet and excludes unqualified capabilities. Retire temporary fixtures via [T-RETIRE-FIX](#t-retire-fix), and real replacements via [T-RETIRE](#t-retire).
 
