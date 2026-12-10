@@ -13,3 +13,16 @@ Keep compound editor mutations, associations, audit and receipt atomic. BSP crea
 ## Operations
 
 Record correlation, outcome, version and latency without credentials, bodies, signed URLs or sensitive content. Fail closed with generic dependency errors. Retry ambiguous effects only with documented deduplication or reconciliation. Verify bindings, configuration and dependencies before readiness; qualify account limits, permissions, rollback and isolated recovery. The Deja design lead owns unresolved decisions until an operational owner accepts them. See [flows](deja-worker-flows.md) for contracts and recovery.
+
+## Reconciled stage composition
+
+See the [canonical reconciliation](deja-stage-reconciliation.md) for shared dependencies, evidence scope, owners and cleanup. These are proposed gates, not completed tests.
+
+| Stage | Composition and acceptance |
+| --- | --- |
+| PoC | Guarded human mutation, audit and raw-byte receipt replay. |
+| Prototype | Compound editor, maintenance, Vault and backup launch ambiguity fixtures. |
+| MVP | Hosted authorized operations and qualified delivery/recovery paths. |
+| Production | Qualified operations; drain commands and reconcile receipts before rollback. |
+
+Dependencies and retirement: qualify the relevant upstream bindings, authorization and scoped fixtures before enablement; stop and drain work, reconcile uncertain effects, revoke fixture grants and verify scoped readback before retiring temporary resources. Shared resources and approved recovery copies require their own owner and retention decision.

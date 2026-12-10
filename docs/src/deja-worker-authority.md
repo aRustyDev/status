@@ -31,3 +31,16 @@ This is the required v1 contract for the conditional cutover, not an implemented
 No caller receives generic SQL, unscoped scans, another tenant's projection or arbitrary Vault plaintext. `credential.resolve` is restricted to probe's approved saved check and current endpoint and returns only the needed credential and reference/version/nonce, over the private binding; never cache across revocation or log it. CAS gets the credential directly from probe, and `credential.current` only confirms that exact reference. Both deny stale, disabled, mismatched or unauthorized configuration. Board and monitor reads redact secrets and enforce the caller's resource scope. Human/machine grants must be checked independently of the binding.
 
 Responses use `{schemaVersion, requestId, result}` or `{schemaVersion, requestId, error: {code}}` with no sensitive details. Invalid input is `400 INVALID`; denied or wrong audience/scope is `403 DENIED`; absent resource is `404 NOT_FOUND`; stale version/fingerprint/slot, expired lease or conflicting key/hash is `409 CONFLICT`; unavailable policy, database or dependency is `503 UNAVAILABLE`; deadline expiration is `504 TIMEOUT`. A timeout does not prove a mutation failed: retry the identical actor, operation, key and hash and retrieve its receipt. Same-key same-hash returns the original receipt without new effects; same key with a different hash conflicts. Claim and settlement retries use stable job/event IDs and lease tokens; expired or replaced claims cannot settle. Guard mutation, version, applicable audit, receipt and outbox in one D1 batch; a zero-row guard returns conflict and emits nothing. Compatibility and actual wire paths must be agreed and tested before enabling this binding.
+
+## Reconciled stage composition
+
+See the [canonical reconciliation](deja-stage-reconciliation.md) for shared dependencies, evidence scope, owners and cleanup. These are proposed gates, not completed tests.
+
+| Stage | Composition and acceptance |
+| --- | --- |
+| PoC | Logical ownership embedded over shared D1. |
+| Prototype | Shared D1; guarded atomic fixture experiments. |
+| MVP | Shared D1 unless independently qualified private cutover. |
+| Production | Shared D1 or qualified private cutover; fence writers, replace bindings and verify one writer. |
+
+Dependencies and retirement: qualify the relevant upstream bindings, authorization and scoped fixtures before enablement; stop and drain work, reconcile uncertain effects, revoke fixture grants and verify scoped readback before retiring temporary resources. Shared resources and approved recovery copies require their own owner and retention decision.

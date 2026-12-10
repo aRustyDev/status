@@ -1,6 +1,6 @@
 # Deja Cloudflare permissions and credential inventory
 
-This is a proposed action inventory against design revision `3fdf5981e8a617771423f1fcbbcac811dd89da4d`, not a statement of actual account grants. The stage labels are provisional: independent stage analyses and task assignments remain pending. See [data flows](deja-data-flows.md), [Worker index](deja-workers.md), [system design](deja-microservices.md), and [flows](deja-worker-flows.md). Actor ownership is open unless explicitly assigned during implementation. Every grant is limited to the applicable account, environment and resource where the platform supports it; account-specific access and limits must be checked.
+This is a proposed action inventory against design revision `3fdf5981e8a617771423f1fcbbcac811dd89da4d`, not a statement of actual account grants. Stage composition follows the [reconciliation](deja-stage-reconciliation.md); task assignments remain pending. See [data flows](deja-data-flows.md), [Worker index](deja-workers.md), [system design](deja-microservices.md), and [flows](deja-worker-flows.md). Actor ownership is open unless explicitly assigned during implementation. Every grant is limited to the applicable account, environment and resource where the platform supports it; account-specific access and limits must be checked.
 
 ## Three different authorities
 

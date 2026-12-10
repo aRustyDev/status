@@ -13,3 +13,16 @@ Target typed commands submit observations and claim/complete dispatch. Check ena
 ## Operations
 
 Record correlation, outcome, version and latency without credentials, bodies, signed URLs or sensitive content. Fail closed with generic dependency errors. Retry ambiguous effects only with documented deduplication or reconciliation. Verify bindings, configuration and dependencies before readiness; qualify account limits, permissions, rollback and isolated recovery. The Deja design lead owns unresolved decisions until an operational owner accepts them. See [flows](deja-worker-flows.md) for contracts and recovery.
+
+## Reconciled stage composition
+
+See the [canonical reconciliation](deja-stage-reconciliation.md) for shared dependencies, evidence scope, owners and cleanup. These are proposed gates, not completed tests.
+
+| Stage | Composition and acceptance |
+| --- | --- |
+| PoC | May exist; schedules, dispatch, retention and egress disabled. |
+| Prototype | Isolated probe fencing, maintenance and mock delivery fixtures. |
+| MVP | Qualified checks, approved delivery and retention only. |
+| Production | Qualified schedules; drain claims and reconcile uncertain sends before rollback. |
+
+Dependencies and retirement: qualify the relevant upstream bindings, authorization and scoped fixtures before enablement; stop and drain work, reconcile uncertain effects, revoke fixture grants and verify scoped readback before retiring temporary resources. Shared resources and approved recovery copies require their own owner and retention decision.

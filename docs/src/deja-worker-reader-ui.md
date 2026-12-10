@@ -13,3 +13,16 @@ The proposed scoped board projection excludes drafts and secrets. Use a primary 
 ## Operations
 
 Record correlation, outcome, version and latency without credentials, bodies, signed URLs or sensitive content. Fail closed with generic dependency errors. Retry ambiguous effects only with documented deduplication or reconciliation. Verify bindings, configuration and dependencies before readiness; qualify account limits, permissions, rollback and isolated recovery. The Deja design lead owns unresolved decisions until an operational owner accepts them. See [flows](deja-worker-flows.md) for contracts and recovery.
+
+## Reconciled stage composition
+
+See the [canonical reconciliation](deja-stage-reconciliation.md) for shared dependencies, evidence scope, owners and cleanup. These are proposed gates, not completed tests.
+
+| Stage | Composition and acceptance |
+| --- | --- |
+| PoC | Protected synthetic published board and draft exclusion. |
+| Prototype | List, paging, detail and poll fixtures. |
+| MVP | Hosted privacy, role and old/new asset tests. |
+| Production | Qualified assets; retain old bundle through rollback horizon. |
+
+Dependencies and retirement: qualify the relevant upstream bindings, authorization and scoped fixtures before enablement; stop and drain work, reconcile uncertain effects, revoke fixture grants and verify scoped readback before retiring temporary resources. Shared resources and approved recovery copies require their own owner and retention decision.

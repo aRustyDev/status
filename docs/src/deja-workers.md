@@ -2,7 +2,7 @@
 
 
 See the [data flows and lifecycle](deja-data-flows.md), [Cloudflare permissions](deja-cloudflare-permissions.md), and [runtime analysis](deja-runtime-analysis.md).
-Phase 3 accepted for progression; phase 4 independent review pending. These are proposals, not deployment claims. Source revision `37165ea57e6878502f650db43133aaf5f37d103d`; design baseline `95bbc4a5ea85c2b317255f1e57abbde279037af8`. See [system design](deja-microservices.md), [seams](deja-service-seams.md), and [architecture and flows](deja-worker-flows.md).
+Phase 4 specifications and stage composition are reconciled in the [delivery plan](deja-stage-reconciliation.md); qualification remains future work. These are proposals, not deployment claims. Source revision `37165ea57e6878502f650db43133aaf5f37d103d`; design baseline `95bbc4a5ea85c2b317255f1e57abbde279037af8`. See [system design](deja-microservices.md), [seams](deja-service-seams.md), and [architecture and flows](deja-worker-flows.md).
 
 - [Gateway](deja-worker-gateway.md)
 - [Reader UI](deja-worker-reader-ui.md)
