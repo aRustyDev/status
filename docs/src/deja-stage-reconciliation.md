@@ -1,5 +1,7 @@
 # Deja reconciled delivery stages
 
+See the [implementation roadmap](deja-implementation-roadmap.md) for milestones, delivery loops and stage bootstrap.
+
 
 See the [Worker-stage implementation tasks](deja-worker-tasks.md) for dependencies, acceptance and cleanup.
 Phase 9 reconciliation of the independently reviewed [forward](deja-stage-forward.md) and [backward](deja-stage-backward.md) drafts at candidate `056699e03a26268079838c7dbc57b0cbd168376d`, informed by the phase 9 analysis. The drafts remain unchanged. This is a proposed delivery composition, not evidence of implementation, approval or deployment. Historical `status-plan` is draft evidence; its captures and prior PoC have their own revision and scope. Requalify each claim on the actual candidate, environment and configuration. See [system design](deja-microservices.md), [flows](deja-data-flows.md), [permissions](deja-cloudflare-permissions.md) and [runtime](deja-runtime-analysis.md).

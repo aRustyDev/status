@@ -1,5 +1,7 @@
 # Deja Worker-stage implementation tasks
 
+See the [implementation roadmap](deja-implementation-roadmap.md) for milestones, delivery loops and stage bootstrap.
+
 Phase 10 conversion of the [reconciled stage composition](deja-stage-reconciliation.md), [Worker specifications](deja-workers.md), [forward](deja-stage-forward.md) and [backward](deja-stage-backward.md) analyses. These are proposed tasks, not implementation or measured results. The [data lifecycle](deja-data-flows.md), [permissions](deja-cloudflare-permissions.md), [flows and contracts](deja-worker-flows.md), and [runtime analysis](deja-runtime-analysis.md) govern their scope. Existing status-plan captures are historical evidence only; repeat acceptance against the candidate and environment. All owners below remain **open until accepted**. A task is complete only with an evidence receipt recording candidate revision, stage, environment, configuration, actor, scope, results, exclusions, cleanup and outstanding decisions. A stage exit requires its applicable acceptance evidence; optional investigations do not block it unless the stage chooses their capability.
 
 ## Execution and cleanup contract
