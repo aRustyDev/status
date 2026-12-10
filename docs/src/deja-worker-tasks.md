@@ -1,0 +1,195 @@
+# Deja Worker-stage implementation tasks
+
+Phase 10 conversion of the [reconciled stage composition](deja-stage-reconciliation.md), [Worker specifications](deja-workers.md), [forward](deja-stage-forward.md) and [backward](deja-stage-backward.md) analyses. These are proposed tasks, not implementation or measured results. The [data lifecycle](deja-data-flows.md), [permissions](deja-cloudflare-permissions.md), [flows and contracts](deja-worker-flows.md), and [runtime analysis](deja-runtime-analysis.md) govern their scope. Existing status-plan captures are historical evidence only; repeat acceptance against the candidate and environment. All owners below remain **open until accepted**. A task is complete only with an evidence receipt recording candidate revision, stage, environment, configuration, actor, scope, results, exclusions, cleanup and outstanding decisions. A stage exit requires its applicable acceptance evidence; optional investigations do not block it unless the stage chooses their capability.
+
+## Execution and cleanup contract
+
+Each task in this document inherits the following independently verifiable pre-, during- and post-execution requirements; its task-specific acceptance and dependencies supplement them. **Before:** name an accountable operator and cleanup owner; inventory and tag owned resources, baseline shared state, establish independent access, approved synthetic data, bounded workload, permissions, rollback and recovery policy. **During:** restrict scope and egress to approved targets, keep an inventory of credentials, claims and effects, record candidate and failures, and stop on integrity or authorization failure. **After:** stop entry, schedules, direct tests and redrive; drain in-flight work, fence writers, reconcile uncertain effects with independent receipts, revoke temporary credentials and leases, delete only task-owned fixtures and resources subject to recovery retention, and verify scoped control-plane readback. Record residual provider or recipient disposal uncertainty; empty logs are not proof of disposal. Retain recovery copies under approved policy and preserve old assets through the rollback horizon. These requirements apply even to a deferred-role check: verify disablement and record no owned resource to retire where applicable.
+
+## Bootstrap and shared gates
+
+<a id="t-boot"></a>
+
+### T-BOOT — Fresh environment and teardown
+
+**Dependencies:** independent operator account and recovery identity, state backend and secret custody; account/tier and access owner open. **Action:** for each stage establish isolated D1 and migrations, private bindings and storage, scoped secrets and Access before routes, preferably using qualified Terraform/OpenTofu; document manual self-service actions, grant scope, quota and actor. Keep schedules and egress off until protected positive and negative smoke tests pass. Qualify endpoint ownership and resource IDs, separate control-plane grants from runtime bindings and application roles, and verify issuance, rotation and revocation. **Acceptance:** a second operator can recreate the stage with recorded candidate, exact environment, grants and smoke receipts, roll back and tear down owned resources with readback. Qualify actual D1 export permission naming, R2 lifecycle, route/Custom Domain scope and account limits; defer or narrow features requiring unverified provider-only help. Source: [permissions](deja-cloudflare-permissions.md).
+
+<a id="t-wire"></a>
+
+### T-WIRE — Historical wire baseline
+
+**Dependencies:** none. **Action:** pin upstream and candidate, capture native UUID and BSP numeric alias routes, status and byte fixtures. **Acceptance:** independently repeat comparisons and identify unsupported contracts. Source: [W-001 / #146](https://github.com/aRustyDev/status/issues/146).
+
+<a id="t-capacity"></a>
+
+### T-CAPACITY — Capacity and traces
+
+**Dependencies:** T-WIRE. **Action:** measure D1/Workers workload and traces against documented scope and limits. **Acceptance:** reproducible candidate, environment, workload, thresholds, sample counts and failures; distinguish these measurements from prior captures. Source: [W-002 / #147](https://github.com/aRustyDev/status/issues/147). Analysis may run independently, but its evidence is required for T-PROBE and full hosted exit.
+
+<a id="t-dns"></a>
+
+### T-DNS — DNS boundary and scheduler
+
+**Dependencies:** T-WIRE; scheduler qualification for actual release. **Action:** decide and qualify an allowlisted DNS execution boundary and controlled test endpoint. **Acceptance:** authorized owner records boundary, denial and failure behavior; two real scheduler slots around an answer change produce exactly one observation each, duplicate slot is rejected, HTTPS continues and runner failure yields explicit unknown. Source: [W-003 / #148](https://github.com/aRustyDev/status/issues/148), [hosted acceptance](deja-stage-forward.md#W-010-hosted-acceptance). Decision analysis can run in parallel with T-CAPACITY; DNS remains disabled without evidence. This is an operational prerequisite, not a new historical issue edge.
+
+<a id="t-sec"></a>
+
+### T-SEC — Identity, routing and authorization
+
+**Dependencies:** T-BOOT. **Action:** configure Gateway Access issuer/audience, auth/me, route precedence, private bindings, role/resource checks and Origin protection; verify preview isolation and `/admin` redirect. **Acceptance:** local JWT and separately hosted Access evidence show allowed viewer/operator/admin flows, denied roles and Origin, unknown API JSON 404, missing asset 404 and protected assets. Source: [Gateway](deja-worker-gateway.md), [permissions](deja-cloudflare-permissions.md).
+
+<a id="t-read"></a>
+
+### T-READ — Reader contracts
+
+**Dependencies:** T-WIRE, T-SEC. **Action:** implement reader/status projection with primary or causal reads, draft exclusion and native/BSP compatibility. **Acceptance:** list including paging, detail and poll independently pass, including aliases, denial and projection freshness. Source: [W-004 / #149](https://github.com/aRustyDev/status/issues/149), [Reader](deja-worker-reader-ui.md), [Status API](deja-worker-status-api.md).
+
+<a id="t-write"></a>
+
+### T-WRITE — Atomic human operations
+
+**Dependencies:** T-WIRE, T-SEC. **Action:** implement guarded draft, visible create and explicit publish, compound monitor editor, maintenance, audit and receipt. Preserve method, path, query and raw body bytes in supported hashes; introduce typed canonical encoding only through an explicit versioned migration and rollback contract. **Acceptance:** both clients demonstrate stale guard rejection with zero mutation/audit/receipt/outbox effects, authorized same-actor/key/hash replay, conflicting hash rejection, lost reply recovery, atomic publication and causal read; any proposed outbox commits atomically. Source: [W-005 / #150](https://github.com/aRustyDev/status/issues/150), [Operations](deja-worker-operations-api.md), [authority](deja-worker-authority.md).
+
+<a id="t-probe"></a>
+
+### T-PROBE — Monitor and observation fencing
+
+**Dependencies:** T-CAPACITY; T-BOOT for isolated execution. **Action:** implement approved endpoint and scope admission and effect-time checks, configuration version/fingerprint and slot fencing, atomic observation/transition, diagnostic-only manual tests, bounded timeout and failure handling. Keep Gatus-owned monitors read-only. **Acceptance:** isolated disable, retarget, duplicate, late result, maintenance during/after, fault and timeout cases cannot commit stale or duplicate observations; manual tests cause no observation or delivery. Source: [W-006 / #151](https://github.com/aRustyDev/status/issues/151), [Monitoring](deja-worker-monitoring-api.md), [Probe](deja-worker-probe.md).
+
+<a id="t-delivery"></a>
+
+### T-DELIVERY — Delivery and drain
+
+**Dependencies:** T-WRITE, T-PROBE. **Action:** qualify embedded dispatch against approved mock then real sinks, current destination/version, retry, cancellation and history. **Acceptance:** maintenance/disable stops new claims and egress and strictly drains an already in-flight send before completion; independently reconcile ambiguous sends and prove no blind duplicate redrive. Source: [W-007 / #152](https://github.com/aRustyDev/status/issues/152).
+
+<a id="t-heartbeat"></a>
+
+### T-HEARTBEAT — Passive heartbeat
+
+**Dependencies:** T-WRITE, T-PROBE. **Action:** provision separate passive heartbeat identity and credential lifecycle, freshness and replay checks. **Acceptance:** scoped admission, stale/replayed denial, rotation and revoked credential denial pass; machine draft intake is not used as a substitute. Source: [W-008 / #153](https://github.com/aRustyDev/status/issues/153).
+
+<a id="t-history"></a>
+
+### T-HISTORY — Retention and reporting
+
+**Dependencies:** T-READ, T-PROBE. **Action:** reconcile current-configuration history, reporting and bounded retention in probe; protect pending jobs and deduplication horizons. **Acceptance:** fixtures prove retention preserves pending work and reporting reflects current configuration; age-based observation cleanup is not represented as paged until implemented. Source: [W-009 / #154](https://github.com/aRustyDev/status/issues/154).
+
+<a id="t-vault"></a>
+
+### T-VAULT — Vault initialization and rotation
+
+**Dependencies:** T-BOOT, T-WRITE. **Action:** independently provision Vault verifier/key and scoped provider credentials. **Acceptance:** concurrent first use creates exactly one verifier and callers converge; rotation works and revoked/out-of-scope credentials fail. Original key is independently recoverable. Source: [operations](deja-worker-operations-api.md), [permissions](deja-cloudflare-permissions.md).
+
+<a id="t-backup"></a>
+
+### T-BACKUP — Backup and Workflow
+
+**Dependencies:** T-BOOT, T-WRITE, T-VAULT. **Action:** use isolated export, private R2, Workflow and independently confirmed restore target; reconcile Workflow marker and Operations audit. **Acceptance:** lost launch reply and same actor/key retry resolve exactly one Workflow, marker and audit; actual-resource export/list/verify and isolated restore pass with source/target identity and original Vault verifier. Health alone is insufficient. Source: [Backup](deja-worker-backup.md).
+
+<a id="t-fallback"></a>
+
+### T-FALLBACK — Protected fallback
+
+**Dependencies:** T-SEC, T-READ, T-BOOT. **Action:** qualify private last-good snapshot, Access enforcement, preview bypass and eligible live/status failure and return-to-live. **Acceptance:** isolated mock then actual-resource tests prove unauthorized denial, protected snapshot and correct failover/recovery; rollback retains last-good snapshot. Source: [Fallback](deja-worker-fallback.md).
+
+<a id="t-cas"></a>
+
+### T-CAS — Optional private helper
+
+**Dependencies:** T-PROBE, T-VAULT. **Action:** test mock provider first; qualify private binding, target confinement and current credential guard before any real enablement. **Acceptance:** private-only invocation, sanctioned derivation, credential revocation and sanitized failures pass; no raw sensitive body or secret in telemetry. Disable readiness and drain each external stage before retirement. Source: [CAS](deja-worker-cas.md).
+
+<a id="t-authority"></a>
+
+### T-AUTHORITY — Conditional cutover
+
+**Dependencies:** T-WRITE, T-READ, T-PROBE, T-VAULT. **Action:** inventory every writer and administrative exception, define scoped caller grants and replacement APIs, fence writers, remove all non-authority runtime raw D1 bindings including CAS and read callers. **Acceptance:** confined replacements prove guard, audit, exact receipt, recovery and one writer per command family, with compatible rollback; shared D1 remains. Until then logical authority serves within the current shared-D1 composition. Source: [authority contract](deja-worker-authority.md).
+
+<a id="t-relay"></a>
+
+### T-RELAY — Optional publication relay
+
+**Dependencies:** T-WRITE; T-CONTRACT for Aethersprite before external enablement. **Action:** develop atomic outbox fixture, then qualify stable IDs, revisions, signing, ordering, retries, deduplication and independent durable consumer receipts. **Acceptance:** publication commits independently of delivery lag, duplicate/retry tests reconcile independently acknowledged events, and no external consumer is claimed qualified by fixture cleanup. Relay is deferred through Prototype except atomic fixtures. Source: [flows](deja-data-flows.md).
+
+<a id="t-machine"></a>
+
+### T-MACHINE — Optional machine draft intake
+
+**Dependencies:** T-WRITE, T-CONTRACT for identity and policy. **Action:** separately specify scoped identity, schema, custody and draft-only mutation; use isolated expanded-pilot experiment before any production enablement. **Acceptance:** denial, expiry, replay, draft isolation and versioned contract are demonstrated; baseline MVP remains disabled. Source: [flows](deja-data-flows.md).
+
+<a id="t-contract"></a>
+
+### T-CONTRACT — External integrations
+
+**Dependencies:** T-SEC; independent Access remains available. **Action:** assign accepted producer and consumer owners, version, scope, candidate and evidence for each selected integration: MaPi issuer/audience, tenant mapping, rotation, expiry, revocation and outage; Melange principal/resource/action, version/freshness, denial and outage; Cygnus scoped credential versions, independent bootstrap, rotation, cache expiry and outage; Aethersprite schema, IDs, revisions, signing, independent receipts, ordering, deduplication and retries; Fulcrum assignment/outcome, scoped bucketing, single authority and safe outage fallback. **Acceptance:** each selected contract has bilateral owner acceptance and positive, negative, revocation and outage evidence; missing owners remain open gates for that integration, not blockers for independent Access. Source: [integration gates](deja-stage-reconciliation.md#feature-tracks-and-integration-gates).
+
+<a id="t-preview"></a>
+
+### T-PREVIEW — Optional isolated preview
+
+**Dependencies:** T-BOOT, T-SEC. **Action:** provision a tagged variant and selector lease only where previews are used; verify selector, environment and commit, shared database coordination and production credential exclusion. **Acceptance:** routing isolation and protected denial pass; retirement revokes variant lease and credentials with readback without deleting the shared dispatcher. Source: [permissions](deja-cloudflare-permissions.md).
+
+<a id="t-runtime"></a>
+
+### T-RUNTIME — Optional runtime experiment
+
+**Dependencies:** baseline behavior from relevant serving tasks and T-BOOT. **Action:** pre-agree owner and thresholds; compare interleaved JS baseline and bounded Rust/Wasm candidate with fixed synthetic workloads, local kernel and boundary harness and hosted whole-path metrics. Probe or authority full-Rust arms are feasibility only; compare backup streaming hash with host DigestStream. **Acceptance:** conformance of authorization, exact replay, guards, fencing, stream abort, Workflow and recovery precedes measured p95/p99, CPU, failures, throughput, memory, artifact size and rollback comparison with sample counts and uncertainty. Never send secrets or CAS bodies to kernels; keep JS unless a whole-path benefit meets agreed thresholds. This investigation is nonblocking unless an alternative runtime is selected. Source: [runtime qualification](deja-runtime-analysis.md#qualification-experiment).
+
+<a id="t-hosted"></a>
+
+### T-HOSTED — Full hosted acceptance
+
+**Dependencies:** T-READ, T-WRITE, T-PROBE, T-DELIVERY, T-HEARTBEAT, T-HISTORY; T-DNS and qualified scheduler operationally. **Action:** approve owners, workload and thresholds, endpoints, telemetry and retention; repeat Prototype maintenance, strict drain and Vault checks on hosted candidate. Test real session expiry, privacy, roles and simultaneous old/new browser tabs across forward and rollback, both APIs and hashed assets. **Acceptance:** all original W-010 scope including two real DNS slots and heartbeat passes with candidate-specific measurements; an explicitly narrowed pilot can proceed only with missing capability off and cannot claim W-010 or descendants. Source: [W-010 / #155](https://github.com/aRustyDev/status/issues/155), [hosted scenarios](deja-stage-forward.md#W-010-hosted-acceptance).
+
+<a id="t-recover"></a>
+
+### T-RECOVER — Primary-loss drill
+
+**Dependencies:** T-DELIVERY, T-HISTORY, T-HOSTED, T-BACKUP. **Action:** independently confirm restore target, stop and drain writers and egress, restore with original Vault verifier, quarantine jobs/outboxes, and reconcile acknowledged late writes, receipts and uncertain external effects against independent evidence. **Acceptance:** re-open only after fences, reconciliation and approved measured recovery budget; proposed RPO 24h/RTO 4h require owner approval and measurement. Recover Access, configuration, keys and Gatus independently. Source: [W-011 / #156](https://github.com/aRustyDev/status/issues/156).
+
+<a id="t-release"></a>
+
+### T-RELEASE — Compatible forward/back/forward
+
+**Dependencies:** T-HOSTED, T-RECOVER. **Action:** assign release and recovery owners, rehearse compatible schema/assets and API across forward/back/forward with stop criteria; fence new writer and drain claims before old writer is enabled. UI rollback alone never enables legacy writer. **Acceptance:** protected roles, old/new assets and newer state remain compatible and rollback verified; retire old assets only after approved rollback horizon. Source: [W-012 / #158](https://github.com/aRustyDev/status/issues/158).
+
+<a id="t-parity"></a>
+
+### T-PARITY — Remaining parity decision
+
+**Dependencies:** T-DNS, T-HOSTED. **Action:** assess remaining Node parity with accepted decision owner and explicit deferments. **Acceptance:** decision cites measured candidate scope and does not infer parity from Workers capability or release completion. Source: [W-013 / #157](https://github.com/aRustyDev/status/issues/157); independent of T-RELEASE.
+
+<a id="t-retire"></a>
+
+### T-RETIRE — Temporary work replacement and retirement
+
+**Dependencies:** relevant fixture task and its named replacement qualification; T-RELEASE where old assets are involved. **Action:** maintain inventory linking every temporary variant, mock, restore target, credential, lease and fixture to its owning task, replacement criterion and retention policy. Replace mock sinks only after T-DELIVERY, mock CAS after T-CAS, mock backup/fallback after T-BACKUP/T-FALLBACK, relay fixture after T-RELAY's independent acknowledgments, and preview variant after T-PREVIEW lease retirement. Isolated restore target deletion additionally requires recovery-owner authorization. **Acceptance:** a per-resource receipt records replacement, stop/drain/reconcile, revocation, deletion and scoped readback, or named retained copy and approved expiry. Preserve shared dispatcher and D1; provider/recipient disposal remains unproven without independent evidence.
+
+## Worker and stage coverage
+
+Each cell names the serving component or deferred state and links to the independently verifiable tasks above. Stage evidence includes [T-BOOT](#t-boot) and the cleanup contract for every cell. Optional entries gate only their enablement. Production applies [T-RECOVER](#t-recover) and [T-RELEASE](#t-release) to the qualified release, with [T-PARITY](#t-parity) separate.
+
+| Worker or role | PoC | Prototype | MVP | Production |
+| --- | --- | --- | --- | --- |
+| [Gateway](deja-worker-gateway.md) | Serves protected slice: [T-SEC](#t-sec), [T-WRITE](#t-write) | Serves fixtures: [T-SEC](#t-sec) | Hosted roles and expiry: [T-HOSTED](#t-hosted) | Qualified route: [T-RELEASE](#t-release) |
+| [Reader UI](deja-worker-reader-ui.md) | Serves synthetic board: [T-READ](#t-read) | Paging/detail/poll: [T-READ](#t-read) | Hosted privacy/assets: [T-HOSTED](#t-hosted) | Qualified assets: [T-RELEASE](#t-release) |
+| [Admin UI](deja-worker-admin-ui.md) | Serves operator draft/publish: [T-WRITE](#t-write), [T-SEC](#t-sec) | Native/BSP and maintenance: [T-WRITE](#t-write) | Hosted draft recovery/session: [T-HOSTED](#t-hosted) | Qualified assets: [T-RELEASE](#t-release) |
+| [Status API](deja-worker-status-api.md) | Serves causal published projection: [T-READ](#t-read) | Serves reader fixtures: [T-READ](#t-read) | Hosted compatible reads: [T-HOSTED](#t-hosted) | Qualified projection: [T-RELEASE](#t-release); conditional [T-AUTHORITY](#t-authority) |
+| [Operations API](deja-worker-operations-api.md) | Serves guarded human commands: [T-WRITE](#t-write) | Serves compound editor, maintenance, Vault and launch fixtures: [T-WRITE](#t-write), [T-VAULT](#t-vault), [T-BACKUP](#t-backup) | Hosted commands: [T-HOSTED](#t-hosted); enabled recovery/delivery require [T-BACKUP](#t-backup), [T-DELIVERY](#t-delivery) | Qualified commands and receipt reconciliation: [T-RECOVER](#t-recover), [T-RELEASE](#t-release) |
+| [Monitoring API](deja-worker-monitoring-api.md) | Present possible, disabled: [T-BOOT](#t-boot) | Serves isolated endpoint/diagnostic fixtures: [T-PROBE](#t-probe) | Serves individually qualified checks: [T-PROBE](#t-probe), [T-HOSTED](#t-hosted) | Qualified monitoring: [T-RELEASE](#t-release) |
+| [Probe](deja-worker-probe.md) | Present possible, schedules/egress disabled: [T-BOOT](#t-boot) | Serves isolated observations: [T-PROBE](#t-probe) | Qualified checks only: [T-PROBE](#t-probe); DNS [T-DNS](#t-dns), heartbeat [T-HEARTBEAT](#t-heartbeat) | Qualified schedules: [T-RECOVER](#t-recover), [T-RELEASE](#t-release) |
+| Dispatch | Embedded in probe, disabled: [T-BOOT](#t-boot) | Probe serves mock sinks: [T-DELIVERY](#t-delivery) | Probe or authority serves only qualified delivery: [T-DELIVERY](#t-delivery) | Same or separately deployed only after qualification: [T-DELIVERY](#t-delivery), [T-RELEASE](#t-release) |
+| Retention | Embedded in probe, disabled: [T-BOOT](#t-boot) | Probe serves isolated fixtures: [T-HISTORY](#t-history) | Probe or authority serves qualified retention: [T-HISTORY](#t-history) | Same or separately deployed only after qualification: [T-HISTORY](#t-history), [T-RELEASE](#t-release) |
+| [Backup Worker and embedded Workflow](deja-worker-backup.md) | May exist, disabled: [T-BOOT](#t-boot) | Backup serves isolated fixture: [T-BACKUP](#t-backup) | Backup serves qualified actual resources: [T-BACKUP](#t-backup) | Backup/Workflow serve recovery: [T-RECOVER](#t-recover) |
+| [Fallback](deja-worker-fallback.md) | May exist, disabled or unused: [T-BOOT](#t-boot) | Serves isolated protected fixture: [T-FALLBACK](#t-fallback) | Serves only after actual-resource qualification: [T-FALLBACK](#t-fallback) | Serves qualified fallback: [T-FALLBACK](#t-fallback), [T-RELEASE](#t-release) |
+| [CAS](deja-worker-cas.md) | Deferred; no serving component: [T-BOOT](#t-boot) | Optional mock helper serves fixture: [T-CAS](#t-cas) | Optional private helper after qualification: [T-CAS](#t-cas) | Optional qualified helper: [T-CAS](#t-cas), [T-RELEASE](#t-release) |
+| [Authority](deja-worker-authority.md) | Logical boundary embedded over shared D1 serves commands: [T-WRITE](#t-write) | Same; guarded fixtures: [T-WRITE](#t-write) | Same unless private service qualifies: [T-AUTHORITY](#t-authority) | Same or qualified private service: [T-AUTHORITY](#t-authority), [T-RECOVER](#t-recover) |
+| Relay | Deferred; no serving component: [T-BOOT](#t-boot) | Deferred except atomic fixture in operations/authority: [T-RELAY](#t-relay) | Optional authority-embedded or separately qualified relay: [T-RELAY](#t-relay) | Optional qualified relay: [T-RELAY](#t-relay), [T-RECOVER](#t-recover) |
+| Machine intake | Deferred; no serving component: [T-BOOT](#t-boot) | Deferred; no serving component: [T-BOOT](#t-boot) | Disabled baseline; optional isolated adapter experiment: [T-MACHINE](#t-machine) | Conditional qualified adapter: [T-MACHINE](#t-machine) |
+| Preview dispatcher | Optional isolated auxiliary serves variants: [T-PREVIEW](#t-preview) | Optional isolated auxiliary: [T-PREVIEW](#t-preview) | Optional isolated auxiliary: [T-PREVIEW](#t-preview) | Optional auxiliary where previews operate: [T-PREVIEW](#t-preview) |
+| Standalone legacy | Fenced alternate writer: [T-BOOT](#t-boot) | Fenced alternate: [T-BOOT](#t-boot) | Fenced compatible alternate: [T-HOSTED](#t-hosted) | Fenced alternate if retained: [T-RELEASE](#t-release) |
+
+## Stage exit and evidence order
+
+PoC: T-BOOT, T-SEC, T-READ and T-WRITE demonstrate one protected synthetic operator publish and viewer read locally in workerd and in isolated hosted scope, including denial, stale version, audit and exact replay. Existing physical background roles stay disabled. Prototype adds T-WIRE, T-READ, T-WRITE, T-PROBE, T-VAULT and isolated T-DELIVERY, T-BACKUP and T-FALLBACK fixtures; local JWT evidence does not establish hosted Access. MVP enables each actual capability only after its own qualification, owner and scope; full W-010 requires T-HOSTED and its dependencies, while a narrowed pilot explicitly leaves it unmet. Production requires T-RECOVER and T-RELEASE, plus T-PARITY as an independent decision. T-RUNTIME and unselected external contracts are nonblocking investigations. All stage exits require evidence receipts and T-RETIRE receipts for applicable temporary resources; stage-specific retained recovery copies and rollback assets may be retired later under their approved policy.
+
+The original direct issue edges remain W-001 → W-002/W-003/W-004/W-005; W-002 → W-006; W-005 and W-006 → W-007/W-008; W-004 and W-006 → W-009; W-004 through W-009 → W-010; W-007/W-009/W-010 → W-011; W-010/W-011 → W-012; W-003/W-010 → W-013. Task dependencies add practical bootstrap and contract prerequisites without changing those historical edges. Fixture work may precede its full issue qualification; no task claims evidence from a caller or consumer that has not been built.
