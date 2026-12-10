@@ -58,7 +58,7 @@ The proposed command stems `identity`, `domain-command`, `observation`, `dispatc
 | Flow | Entry → authority → outcome | Failure and ownership |
 | --- | --- | --- |
 | Reader | Access → fallback → gateway → status → D1 projection | Deny invalid identity; eligible navigation failure may serve protected last-good snapshot. Drafts stay private. |
-| Publish | Admin → operations → D1 mutation/audit/receipt and proposed event → reader/relay | Guard all side effects; delivery failure cannot undo publication. |
+| Publish | Authorized operator or admin → operations → D1 mutation/audit/receipt and proposed event → reader/relay | Deny viewers; guard all side effects; delivery failure cannot undo publication. |
 | Machine draft | Proposed scoped machine caller → gateway adapter → authority → draft | Machine identity and tenant mapping are undecided; deny cross-tenant and unavailable policy. No route exists today. |
 | Maintenance | Authorized operator or admin → operations → guarded D1 command → probe/dispatch suppression | Drain egress for strict suppression; an in-flight request cannot be recalled. |
 | Monitor | Gateway → monitoring → manual probe → diagnostic only; scheduled probe → approved destination → fenced observation | Gatus owns synchronized monitors; unapproved, changed or stale targets fail closed. |
