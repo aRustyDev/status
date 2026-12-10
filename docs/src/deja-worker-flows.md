@@ -1,12 +1,14 @@
 # Deja Worker architecture, contracts and flows
 
-Phase 4 review accepted revision `3fdf5981e8a617771423f1fcbbcac811dd89da4d` for progression; later changes require their own review and no product approval is implied. Read the [Worker index](deja-workers.md), [seam inventory](deja-service-seams.md) and [system design](deja-microservices.md). Diagrams are accompanied by text because the current Astro site does not render Mermaid. All target interfaces and platform integrations below are proposed. Existing source is pinned at [Deja revision 37165ea](https://github.com/aRustyDev/status/tree/37165ea57e6878502f650db43133aaf5f37d103d).
+Phase 4 review accepted revision `3fdf5981e8a617771423f1fcbbcac811dd89da4d` for progression; later changes require their own review and no product approval is implied. Read the [Worker index](deja-workers.md), [seam inventory](deja-service-seams.md) and [system design](deja-microservices.md). Each diagram includes its Mermaid source and can be opened at full size. All target interfaces and platform integrations below are proposed. Existing source is pinned at [Deja revision 37165ea](https://github.com/aRustyDev/status/tree/37165ea57e6878502f650db43133aaf5f37d103d).
 
 See the [data lifecycle inventory](deja-data-flows.md) and [Cloudflare permissions inventory](deja-cloudflare-permissions.md).
 
 ## Physical architecture and confinement
 
 Today the gateway calls UI and API Workers; operations, monitoring, status and probe can write the same D1. CAS holds a write-capable D1 binding even though its inspected path reads. Standalone legacy can also write when deployed; migrations, catalog synchronization and restore are administrative writers. The target confines runtime writes to a conditional authority only after every other raw D1 binding is removed. Scoped board, monitor and credential projections are distinct private interfaces, not unrestricted database reads.
+
+[![Current Worker architecture and shared D1 writers](/deja-diagrams/current-physical-architecture.png)](/deja-diagrams/current-physical-architecture.png)
 
 ```mermaid
 flowchart LR
@@ -25,6 +27,8 @@ flowchart LR
   O --> R
   F -->|eligible live navigation failure| R
 ```
+
+[![Proposed Worker architecture with scoped entrypoints and a conditional authority](/deja-diagrams/target-physical-architecture.png)](/deja-diagrams/target-physical-architecture.png)
 
 ```mermaid
 flowchart LR
@@ -69,6 +73,8 @@ The proposed command stems `identity`, `domain-command`, `observation`, `dispatc
 
 ## Reader, publish and machine sequence
 
+[![Sequence of human or machine draft, publication and authenticated board read](/deja-diagrams/reader-publish-machine-sequence.png)](/deja-diagrams/reader-publish-machine-sequence.png)
+
 ```mermaid
 sequenceDiagram
   participant H as Human or draft-only machine
@@ -79,9 +85,9 @@ sequenceDiagram
   participant S as Status API
   participant Q as Scoped board projection
   participant A as Conditional authority
-  H->>G: Human draft, visible create or publish; machine draft only
+  H->>G: Human draft, visible create or publish, machine draft only
   G->>O: Role / resource authorized request
-  O->>D: Guarded mutation, audit, receipt; event only for visible create or human publish
+  O->>D: Guarded mutation, audit, receipt, event only for visible create or human publish
   D-->>O: Commit or conflict
   O-->>H: Result or existing receipt
   R->>G: Authenticated board read
@@ -92,6 +98,8 @@ sequenceDiagram
 ```
 
 A machine command remains proposed and must authenticate independently of browser Origin. Visible BSP creation (`draft=false`) and explicit publish each atomically create their proposed event with version, applicable numeric alias, audit and receipt. Zero affected rows produce none. An exact replay returns the prior receipt and creates no second event. A lost commit reply is resolved through the receipt. Read from primary or use a causally propagated D1 bookmark; replica behavior requires qualification.
+
+[![Command validation, transaction, publication outbox and consumer deduplication](/deja-diagrams/publication-outbox.png)](/deja-diagrams/publication-outbox.png)
 
 ```mermaid
 flowchart LR
@@ -107,6 +115,8 @@ The outbox is new; polling is the initial proposal. Relay claims and settlements
 
 ## Maintenance, monitor, CAS, delivery and retention
 
+[![Maintenance, monitor test, scheduled checks and delivery sequence](/deja-diagrams/monitor-delivery-sequence.png)](/deja-diagrams/monitor-delivery-sequence.png)
+
 ```mermaid
 sequenceDiagram
   participant A as Administrator
@@ -120,7 +130,7 @@ sequenceDiagram
   A->>M: Test check
   M->>P: Private test request
   P->>T: Approved, scoped request
-  P-->>M: Diagnostic result only; no persistence or dispatch
+  P-->>M: Diagnostic result only, no persistence or dispatch
   Note over P,D: Separately, scheduled runChecks executes due checks
   P->>T: Scheduled approved check
   P->>D: Fenced observation and transition jobs
@@ -133,6 +143,8 @@ Maintenance and configuration checks gate dispatch; strict suppression requires 
 
 ## Backup, restore, fallback and Vault sequence
 
+[![Restore sequence from draining writers through verified release](/deja-diagrams/restore-sequence.png)](/deja-diagrams/restore-sequence.png)
+
 ```mermaid
 flowchart LR
   A[Operator] --> D[Disable and drain all writers, schedules, tests and egress]
@@ -143,6 +155,8 @@ flowchart LR
   C --> V[Validate synthetic read and command]
   V --> E[Explicitly release verified work and schedules]
 ```
+
+[![Backup, audit, snapshot and protected fallback sequence](/deja-diagrams/backup-fallback-sequence.png)](/deja-diagrams/backup-fallback-sequence.png)
 
 ```mermaid
 sequenceDiagram

@@ -20,6 +20,8 @@ Operations owns administrative interfaces and private integrations, operations h
 
 The selected initial slice retains **one logical Deja domain write authority** over transactional domain mutations and receipts, embedded in the existing shared-D1 composition. The current physical writers remain distributed as listed in the [seam inventory](deja-service-seams.md); logical ownership alone does not enforce a single writer. A later private command Worker is conditional on the cutover and qualification below, not a current implementation. Edge/UI admits requests; read serves committed projections; operations authorizes human commands; monitoring/probe executes approved targets and submits fenced observations; delivery/retention processes committed jobs and bounded cleanup; recovery controls exports and restoration. Logical boundaries do not by themselves imply separate deployments, D1 databases, or new providers. In particular, a split cannot break the atomic result, audit, receipt and outbox invariants described by [storage](cloudflare-storage.md).
 
+[![Proposed logical boundaries linking gateway, authority, storage, delivery and recovery](/deja-diagrams/proposed-logical-boundaries.png)](/deja-diagrams/proposed-logical-boundaries.png)
+
 ```mermaid
 flowchart LR
   human[Reader / operator] --> fb[Fallback Worker: validates Access]
