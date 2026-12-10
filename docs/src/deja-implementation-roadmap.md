@@ -1,5 +1,7 @@
 # Deja implementation roadmap
 
+See the [architecture decision register](deja-architecture-decisions.md) for decision status, owners and gates.
+
 This phase 11 roadmap derives future work from the [reviewed Worker-stage task graph](deja-worker-tasks.md) at `c14a2b679236498dea452de83b764e2a6ec73ba9` and the [reconciled composition](deja-stage-reconciliation.md). It is a delivery proposal, not a claim that work is complete, deployed, approved or measured. The [Worker specifications](deja-workers.md), [flow and data lifecycle](deja-data-flows.md), [permissions](deja-cloudflare-permissions.md), and [runtime analysis](deja-runtime-analysis.md) define the detailed contracts. Owners, account/tier, thresholds and provider-dependent guarantees remain open until accepted. Every task inherits the [execution and cleanup contract](deja-worker-tasks.md#execution-and-cleanup-contract).
 
 ## Milestones and feature tracks

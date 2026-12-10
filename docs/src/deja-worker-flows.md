@@ -1,6 +1,6 @@
 # Deja Worker architecture, contracts and flows
 
-Phase 4 candidate; independent review pending. Read the [Worker index](deja-workers.md), [seam inventory](deja-service-seams.md) and [system design](deja-microservices.md). Diagrams are accompanied by text because the current Astro site does not render Mermaid. All target interfaces and platform integrations below are proposed. Existing source is pinned at [Deja revision 37165ea](https://github.com/aRustyDev/status/tree/37165ea57e6878502f650db43133aaf5f37d103d).
+Phase 4 review accepted revision `3fdf5981e8a617771423f1fcbbcac811dd89da4d` for progression; later changes require their own review and no product approval is implied. Read the [Worker index](deja-workers.md), [seam inventory](deja-service-seams.md) and [system design](deja-microservices.md). Diagrams are accompanied by text because the current Astro site does not render Mermaid. All target interfaces and platform integrations below are proposed. Existing source is pinned at [Deja revision 37165ea](https://github.com/aRustyDev/status/tree/37165ea57e6878502f650db43133aaf5f37d103d).
 
 See the [data lifecycle inventory](deja-data-flows.md) and [Cloudflare permissions inventory](deja-cloudflare-permissions.md).
 
@@ -60,7 +60,7 @@ The proposed command stems `identity`, `domain-command`, `observation`, `dispatc
 | Reader | Access → fallback → gateway → status → D1 projection | Deny invalid identity; eligible navigation failure may serve protected last-good snapshot. Drafts stay private. |
 | Publish | Admin → operations → D1 mutation/audit/receipt and proposed event → reader/relay | Guard all side effects; delivery failure cannot undo publication. |
 | Machine draft | Proposed scoped machine caller → gateway adapter → authority → draft | Machine identity and tenant mapping are undecided; deny cross-tenant and unavailable policy. No route exists today. |
-| Maintenance | Admin → operations → guarded D1 command → probe/dispatch suppression | Drain egress for strict suppression; an in-flight request cannot be recalled. |
+| Maintenance | Authorized operator or admin → operations → guarded D1 command → probe/dispatch suppression | Drain egress for strict suppression; an in-flight request cannot be recalled. |
 | Monitor | Gateway → monitoring → manual probe → diagnostic only; scheduled probe → approved destination → fenced observation | Gatus owns synchronized monitors; unapproved, changed or stale targets fail closed. |
 | Delivery | Observation transaction → notification/action outbox → probe dispatch → approved provider | Webhook retries require receiver deduplication; email and actions have uncertain outcomes. |
 | Retention | Scheduled probe → age-based native cleanup and bounded terminal-job pruning | Page size for native cleanup is proposed; do not discard receipts inside replay/restore horizon. |
@@ -71,7 +71,7 @@ The proposed command stems `identity`, `domain-command`, `observation`, `dispatc
 
 ```mermaid
 sequenceDiagram
-  participant H as Human or scoped machine
+  participant H as Human or draft-only machine
   participant G as Gateway
   participant O as Operations / authority
   participant D as D1
@@ -79,9 +79,9 @@ sequenceDiagram
   participant S as Status API
   participant Q as Scoped board projection
   participant A as Conditional authority
-  H->>G: Authenticated draft or publish command
+  H->>G: Human draft, visible create or publish; machine draft only
   G->>O: Role / resource authorized request
-  O->>D: Guarded mutation, audit, receipt, proposed event
+  O->>D: Guarded mutation, audit, receipt; event only for visible create or human publish
   D-->>O: Commit or conflict
   O-->>H: Result or existing receipt
   R->>G: Authenticated board read
@@ -164,7 +164,7 @@ sequenceDiagram
   F-->>A: Protected last-good copy
 ```
 
-If audit fails after private 202, the browser may see failure although the Workflow has launched. Retry the same actor and idempotency key; reconcile Workflow, marker and audit. The backup download checks manifest and size; verification hashes the stream. Neither checksum protects against malicious replacement of both manifest and object. Exports omit Access, configuration, secrets and Gatus. Reconcile nontransactional audit, workflow and R2 outcomes. Restored pending jobs can repeat old effects; keep them quarantined until external receipts and ambiguous direct tests are reconciled. Existing snapshot is `fallback/current.json`, with conditional ETag write and last-good preservation; immutable generation/pointer is proposed. Vault values and verifier belong to D1 while the key is independently managed; check the original key against the restored verifier before resuming. See [backup](cloudflare-backups.md) and [fallback](cloudflare-static-fallback.md).
+If audit fails after private 202, the browser may see failure although the Workflow has launched. Retry the same actor and idempotency key; reconcile Workflow, marker and audit. The backup download checks manifest and size; verification hashes the stream. Neither checksum protects against malicious replacement of both manifest and object. D1 exports include Vault ciphertext and its verifier; they omit the external Vault key, provider secrets, external Access and configuration, and Gatus data. Reconcile nontransactional audit, workflow and R2 outcomes. Restored pending jobs can repeat old effects; keep them quarantined until external receipts and ambiguous direct tests are reconciled. Existing snapshot is `fallback/current.json`, with conditional ETag write and last-good preservation; immutable generation/pointer is proposed. Vault values and verifier belong to D1 while the key is independently managed; check the original key against the restored verifier before resuming. See [backup](cloudflare-backups.md) and [fallback](cloudflare-static-fallback.md).
 
 ## Provider and lifecycle qualification
 
@@ -187,7 +187,7 @@ These describe the pinned implementation; the [authority contract](deja-worker-a
 ## Case-specific failure and recovery sequences
 
 1. **Fallback authorization and live failure:** preview-header requests bypass fallback first and go directly to gateway, even for an invalid selector. For non-preview `GET /` accepting HTML, the Worker probes the live gateway with a five-second deadline. A non-5xx unsuccessful live response propagates; on live success it probes `/api/v1/bsp/public/status` with the same deadline. A successful status returns live HTML, while a non-5xx unsuccessful status propagates. Either probe timing out, throwing or returning 5xx triggers protected fallback, which independently validates Access before reading R2; invalid identity receives 401 and a missing or invalid copy receives 503. Other requests go to the gateway, except protected fallback paths which validate Access. Exercise preview bypass, denied Access, live and status 4xx/5xx, both timeouts, missing object and live recovery.
-2. **Machine-only draft:** proposed machine adapter validates issuer, audience, tenant, resource and draft-only scope; unavailable policy denies. Submit a versioned, idempotent draft command to authority; commit draft and receipt atomically. A reader projection excludes it. A machine lacking publish scope cannot publish, and no machine route is currently deployed. Test cross-tenant, duplicate and stale versions.
+2. **Machine-only draft:** proposed machine adapter validates issuer, audience, tenant, resource and draft-only scope; unavailable policy denies. Submit a versioned, idempotent draft command to authority; commit draft and receipt atomically. A reader projection excludes it. The proposed machine adapter cannot publish, and no machine route is currently deployed. Test cross-tenant, duplicate and stale versions.
 3. **Uncertain direct send and queued redrive:** an authorized channel test checks the current channel version, audits, sends synchronously, then attempts best-effort history. A timeout or lost reply can mean the provider accepted the send. This direct test has no queued job to redrive: examine provider evidence and current destination/policy before an authorized operator initiates a separately audited new test, recognizing it may duplicate the external effect. Separately, manual notification redrive applies only to an eligible queued delivery: check readiness, current endpoint and fingerprint, and guarded eligibility before resetting the job. It is not a replay of a channel test. Webhook retries use a stable key only where the receiver deduplicates; do not blindly replay uncertain email or actions. Fence direct tests and queued redrive during restore.
 4. **Retention:** scheduled probe deletes native observations older than 14 days and prunes eligible terminal delivery history in bounded batches. Verify cutoff and retained pending/claimed jobs; reconcile retention with restore and deduplication horizons before deleting receipts or proposed events. Proposed paging of native cleanup requires separate qualification.
 5. **Vault and snapshot reconciliation:** restore D1 only after all writers and egress are drained; verify the original external key against the restored verifier before reading secrets, and never initialize a replacement verifier over ciphertext. Reconcile secret versions, endpoint registry and external effects before releasing work. For snapshot publication, compare D1 audit and R2 ETag/object after partial failure; retain the last good object and repair or republish under authorization. Proposed immutable generations and pointer need their own reconciliation tests because D1 and R2 cannot commit atomically.

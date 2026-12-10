@@ -1,5 +1,7 @@
 # Deja Worker-stage implementation tasks
 
+See the [architecture decision register](deja-architecture-decisions.md) for decision status, owners and gates.
+
 See the [implementation roadmap](deja-implementation-roadmap.md) for milestones, delivery loops and stage bootstrap.
 
 Phase 10 conversion of the [reconciled stage composition](deja-stage-reconciliation.md), [Worker specifications](deja-workers.md), [forward](deja-stage-forward.md) and [backward](deja-stage-backward.md) analyses. These are proposed tasks, not implementation or measured results. The [data lifecycle](deja-data-flows.md), [permissions](deja-cloudflare-permissions.md), [flows and contracts](deja-worker-flows.md), and [runtime analysis](deja-runtime-analysis.md) govern their scope. Existing status-plan captures are historical evidence only; repeat acceptance against the candidate and environment. All owners below remain **open until accepted**. A task is complete only with an evidence receipt recording candidate revision, stage, environment, configuration, actor, scope, results, exclusions, cleanup and outstanding decisions. A stage exit requires its applicable acceptance evidence; optional investigations do not block it unless the stage chooses their capability.
@@ -248,6 +250,6 @@ Each cell names the serving component or deferred state and links to the indepen
 
 **MVP exit:** record scope, accepted owners, candidate, workload and [T-OBSERVE](#t-observe) evidence. Enable each actual capability only after its own qualification; [T-BACKUP](#t-backup) and [T-FALLBACK](#t-fallback) have separate actual-resource receipts. Full W-010 requires [T-HOSTED](#t-hosted) and all its dependencies; a narrowed pilot leaves it unmet and excludes unqualified capabilities. Retire temporary fixtures via [T-RETIRE-FIX](#t-retire-fix), and real replacements via [T-RETIRE](#t-retire).
 
-**Production exit:** [T-RECOVER](#t-recover) and [T-RELEASE](#t-release), qualified enabled-flow [T-OBSERVE](#t-observe), and a separate [T-PARITY](#t-parity) decision have explicit receipts. [T-RUNTIME](#t-runtime) and unselected external contracts are nonblocking investigations. Recovery copies and rollback assets may be retained and retired later under their approved policy.
+**Production exit:** [T-RECOVER](#t-recover) and [T-RELEASE](#t-release), qualified enabled-flow [T-OBSERVE](#t-observe), have explicit receipts. [T-PARITY](#t-parity) is a separate decision and is not required for W-012 release. [T-RUNTIME](#t-runtime) and unselected external contracts are nonblocking investigations. Recovery copies and rollback assets may be retained and retired later under their approved policy.
 
 The original direct issue edges remain W-001 → W-002/W-003/W-004/W-005; W-002 → W-006; W-005 and W-006 → W-007/W-008; W-004 and W-006 → W-009; W-004 through W-009 → W-010; W-007/W-009/W-010 → W-011; W-010/W-011 → W-012; W-003/W-010 → W-013. Task dependencies add practical bootstrap and contract prerequisites without changing those historical edges. Fixture work may precede its full issue qualification; no task claims evidence from a caller or consumer that has not been built.

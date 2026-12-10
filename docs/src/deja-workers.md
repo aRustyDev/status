@@ -1,5 +1,7 @@
 # Deja Worker specification index
 
+See the [architecture decision register](deja-architecture-decisions.md) for decision status, owners and gates.
+
 
 See the [Worker-stage implementation tasks](deja-worker-tasks.md) for dependencies, acceptance and cleanup.
 

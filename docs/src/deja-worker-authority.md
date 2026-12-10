@@ -1,6 +1,6 @@
 # Deja Worker specification: Conditional private authority
 
-Phase 4 candidate; independent review pending. [Index](deja-workers.md) · [flows and contracts](deja-worker-flows.md) · [seams](deja-service-seams.md). Existing code: [pinned source](https://github.com/aRustyDev/status/tree/37165ea57e6878502f650db43133aaf5f37d103d/packages/shared).
+Phase 4 review accepted revision `3fdf5981e8a617771423f1fcbbcac811dd89da4d` for progression; later changes require their own review and no product approval is implied. [Index](deja-workers.md) · [flows and contracts](deja-worker-flows.md) · [seams](deja-service-seams.md). Existing code: [pinned source](https://github.com/aRustyDev/status/tree/37165ea57e6878502f650db43133aaf5f37d103d/packages/shared).
 
 ## Existing role and exposure
 
@@ -22,7 +22,7 @@ This is the required v1 contract for the conditional cutover, not an implemented
 | --- | --- | --- | --- |
 | Operations, monitoring, status | `identity.upsert` | verified issuer, subject and display identity | principal ID, role, identity version |
 | Status | `board.read` | board ID, optional minimum revision/bookmark | committed public projection, revision, bookmark; no drafts or secrets |
-| Operations | `board.readAdmin`, `monitor.read`, `domain.execute` | resource ID; command name, validated payload, expected version, idempotency key and canonical payload hash for mutation | authorized projection or resource ID, new version, receipt and outcome |
+| Operations | `board.readAdmin`, `monitor.read`, `domain.execute` | resource ID; command name, validated payload, expected version, idempotency key and receipt hash over method, path, query and raw body bytes for mutation; canonical encoding requires a versioned migration | authorized projection or resource ID, new version, receipt and outcome |
 | Monitoring | `monitor.read`, `monitor.execute` | monitor/check ID; command, expected version, key and hash for mutation | authorized configuration excluding plaintext, or resource ID, version and receipt |
 | Probe | `monitor.due`, `monitor.read`, `credential.resolve`, `observation.accept`, `dispatch.claim`, `dispatch.settle`, `retention.prune` | check/job ID and version, scheduled slot and endpoint fingerprint; credential reference for resolution; fenced result for acceptance; claim token and outcome for settlement; bounded cutoff and limit for prune | approved check projection; scoped credential snapshot; accepted version and job IDs; lease token/expiry; settlement receipt; or deleted count and continuation |
 | CAS helper | `monitor.read`, `credential.current` | check ID/version, endpoint fingerprint, credential reference/version/nonce | approved check projection or boolean current; never a mutation grant or arbitrary credential lookup |
