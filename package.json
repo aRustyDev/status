@@ -23,6 +23,7 @@
     "test:frontend": "npm run build -w @bsp/shared && vitest run",
     "test:coverage": "npm run build -w @bsp/shared && vitest run --coverage",
     "test:e2e": "playwright test",
+    "bootstrap:deja": "npm run build -w @bsp/shared && npm run build -w @bsp/admin && npm run build -w @bsp/status && node apps/worker/test/deja-protected-publication.mjs",
     "bench": "npm run build -w @bsp/shared && tsx apps/api/bench/scale.ts",
     "check:cycles": "node scripts/check-import-cycles.mjs",
     "build:icons": "node scripts/build-icon-fonts.mjs",

@@ -47,6 +47,8 @@ The phase 10 review found no cycle at the reviewed revision. Bootstrap precedes 
 
 ## Fresh-environment bootstrap and recovery
 
+Run the [local protected publication bootstrap](deja-protected-publication.md) for the T-BOOT, T-SEC and T-POC slice. The runbook also defines the hosted readback.
+
 For **every stage**, [T-BOOT](deja-worker-tasks.md#t-boot) requires an accountable operator and cleanup owner, an independent recovery identity, state backend and secret custody. Establish account/tier eligibility and quotas; distinguish control-plane grants, runtime bindings and application roles. Prefer qualified OpenTofu/Terraform resources where provider coverage suffices; record each manual self-service dashboard/API action, actor and result. Provision isolated D1 and migrations, private storage and bindings, secrets and Access before protected routes. Keep schedules and egress off; run allowed and denied protected smoke tests, verify resource IDs and record configuration and candidate before enabling any qualified path. A second operator must recreate, roll back and tear down with scoped readback. Exact D1 export permission naming, R2 lifecycle, route/Custom Domain scope and account limits await qualification; defer or narrow features if a required guarantee is unavailable. Do not assume provider-only enablement, recovery or deletion, or Support intervention, as a normal path.
 
 | Stage | Ordered bootstrap, smoke and rollback |
