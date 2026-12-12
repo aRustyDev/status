@@ -1,0 +1,28 @@
+# Deja protected publication bootstrap
+
+This run covers the local portion of T-BOOT, T-SEC and T-POC. It serves one synthetic board through the real Gateway, scoped Operations and Status APIs, and built UI assets. Operations and Status share a disposable local D1 database. The signed assertions and signing keys are generated for this run. [Milestone and dependencies](deja-implementation-roadmap.md) · [Local Workers runtime](https://developers.cloudflare.com/workers/local-development/)
+
+## Recreate the local board
+
+Use a clean checkout, the Node version in `.nvmrc` or a compatible release, and the repository lockfile. Run from the checkout root.
+
+```sh
+npm ci
+npm run bootstrap:deja
+```
+
+The command builds the admin and status UIs, creates fresh state, applies the full D1 migration history through Wrangler with `--local`, and verifies the migration ledger against the source directory. It uses the compatibility date and migrations path from the branch-preview manifest. No Cloudflare credentials are needed. The only configured outbound response is the synthetic Access keyset. Schedules, probes, delivery, backup and fallback have no bindings or triggers in this scope. [D1 migration commands](https://developers.cloudflare.com/d1/reference/migrations/)
+
+- **Before serving**, the harness enrolls three local assertions as viewers. It elevates the bootstrap identity in the isolated D1 database, then assigns the operator role through the authenticated admin API. The viewer cannot open restricted assets or publish.
+- **While serving**, a draft stays out of the viewer projection. A foreign Origin and stale command are denied. An injected audit-write failure leaves the draft, audit and receipt ledger unchanged. Retrying the command commits revision 2, which the viewer reads immediately. The identical request reuses its receipt; changing raw whitespace or the query with the same key is rejected.
+- **After serving**, the same bundle reopens the database and verifies the board and receipt. The harness closes workerd, removes its owned state directory and verifies deletion, including after a failed check. Its JSON lines record the base revision, bundle digests, migration count and phase outcomes. The injected failure intentionally emits one Worker error.
+
+## Hosted acceptance
+
+Use the existing [schema preview controller](branch-previews.md) for dedicated D1, private bindings and release teardown. It already implements self-service provisioning and migration. The local runner uses only disposable Wrangler state. Assign a provisioner and an independent rollback operator before admitting a hosted test. Record the account and approved Access application, the test scope, the owning identities, the expected GitHub CI commit and the teardown owner. Use fresh schema state for the write test.
+
+1. Enroll a separately scoped operator and a viewer. For role bootstrap and independent audit readback, verify the dedicated D1 database ID from the controller inventory against the preview release before accessing SQL. Apply the scoped role update from the [first administrator procedure](cloudflare-deployment.md#bootstrap-the-first-administrator) using that database. Address SQL commands by the isolated database ID.
+2. Confirm the exact tested commit and selector in the [Branch previews deploy summary](staging-preview-browser.md) and record the serving UI mode. The local UI uses `bsp`. Send `X-Status-Preview: <selector>` with every direct API request and apply normal Access authentication. Read back `X-Status-Preview-Commit` before each write and check it on the response. If the release changes or the response is lost, stop and reconcile the targeted release's receipt before retrying. The preview viewer principal cannot qualify the operator write. Verify allowed publication, viewer and Origin denials, stale and exact replay cases, the committed viewer read and dedicated D1 audit and receipt readback. The injected SQL audit failure stays in the local fixture.
+3. The second operator repeats the bootstrap and rehearses revocation or rollback. Retire the owned schema preview through the controller, confirm that the selector can no longer serve it, and verify resource deletion against control-plane readback. If any prerequisite is missing, hold hosted acceptance and retain the local receipt.
+
+The local fixture uses synthetic Access assertions and a local workerd process. Hosted Access, release identity, second-operator recovery, and hosted resource retirement require separate evidence. The preview provisioning path uses pinned repository tools and documented self-service.
