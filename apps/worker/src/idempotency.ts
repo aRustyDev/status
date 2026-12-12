@@ -3,13 +3,14 @@ export interface MutationIdentity { id: string; version: number; role: string }
 export interface ReceiptContext {
   actor: MutationIdentity
   key: string
+  storageKey: string
   hash: string
   expiresAt: number
   method: string
   path: string
   body: Record<string, unknown>
 }
-export type ReceiptClaim = Pick<ReceiptContext, 'actor' | 'key' | 'hash' | 'expiresAt'>
+export type ReceiptClaim = Pick<ReceiptContext, 'actor' | 'key' | 'storageKey' | 'hash' | 'expiresAt'>
 export interface Receipt {
   request_hash: string
   status: number
@@ -54,7 +55,7 @@ export async function boundedBody(request: Request, clone = true, timeoutMs = 15
   return new TextDecoder().decode(bytes)
 }
 
-export async function receiptContext(request: Request, actor: MutationIdentity): Promise<ReceiptContext | null> {
+export async function receiptContext(request: Request, actor: MutationIdentity, previewScope: string | null = null): Promise<ReceiptContext | null> {
   const key = request.headers.get('Idempotency-Key')
   if (!key) return null
   const match = KEY.exec(key)
@@ -72,5 +73,7 @@ export async function receiptContext(request: Request, actor: MutationIdentity):
   const url = new URL(request.url), path = url.pathname
   const bytes = new TextEncoder().encode(`${request.method}\n${path}${url.search}\n${raw}`)
   const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map(x => x.toString(16).padStart(2, '0')).join('')
-  return { actor, key, hash, expiresAt: created + TTL, method: request.method, path, body: body as Record<string, unknown> }
+  if (previewScope !== null && !/^[0-9a-f]{64}$/.test(previewScope)) throw new ReceiptError(503, 'Preview unavailable')
+  const storageKey = previewScope ? `preview:${previewScope}:${key}` : key
+  return { actor, key, storageKey, hash, expiresAt: created + TTL, method: request.method, path, body: body as Record<string, unknown> }
 }

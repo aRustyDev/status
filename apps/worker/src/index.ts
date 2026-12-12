@@ -1,4 +1,5 @@
 import { createRemoteJWKSet, jwtVerify, type JWTPayload } from 'jose'
+import { flushSubscriberDeliveries } from './subscriber-delivery'
 import { endpointFingerprint, parseEndpoints, type Endpoint } from './endpoint-config'
 import { getGatusSnapshot, type GatusBinding, type GatusCatalogEntry } from './gatus'
 import { parsePersistedHttpConfig, parseVaultHttpAuth, requestAllowedForEndpoint } from '../../probe/src/http-monitor'
@@ -11,12 +12,22 @@ import { channelEndpoints, type ChannelEnvironment } from './channels-runtime'
 import { emailChannelFingerprint, emailDestinations, emailReady, type EmailChannelEnv } from './email-channel'
 import { actionApi, ActionError } from './actions'
 import { actionEndpoints, type ActionEnvironment } from './actions-runtime'
+import { subscriberApi, SubscriberError, subscriberEmailReady, subscriberScope } from './subscribers'
 import { checkFallback, FallbackConflictError, getFallback, publishFallback, saveFallback } from './static-fallback'
 import { boundedBody, receiptContext, ReceiptError, type Receipt, type ReceiptContext } from './idempotency'
 import { resolveStorage, StorageConfigurationError } from './storage/config'
 import type { ApplicationStorage, AuditQuery, MonitorMutation, Role, StoredCheck, User } from './storage/contract'
 
 interface Env extends EmailChannelEnv {
+  SUBSCRIBERS_READY?: string
+  PREVIEW_SUBSCRIBER_SCOPE?: string
+  PREVIEW_SUBSCRIBER_REQUIRED?: string
+  PREVIEW_BRANCH_DELIVERY_CONTEXT?: string
+  SUBSCRIBER_EMAIL_READY?: string
+  SUBSCRIBER_EMAIL_FROM?: string
+  SUBSCRIBER_EMAIL_DESTINATIONS?: string
+  SUBSCRIBER_EMAIL?: SendEmail
+  SUBSCRIBER_PUBLIC_URL?: string
   DB: D1Database
   STATUS_STORAGE_BACKEND?: string
   VAULT_ENCRYPTION_KEY?: string
@@ -44,6 +55,20 @@ interface Env extends EmailChannelEnv {
   BACKUPS_READY?: string
   FALLBACK_BUCKET?: R2Bucket
   FALLBACK_READY?: string
+}
+
+async function subscriberDeliveryReady(env: Env): Promise<boolean> {
+  if (env.SUBSCRIBERS_READY !== 'true' || !subscriberEmailReady(env)) return false
+  const scope = subscriberScope(env)
+  const settings = scope
+    ? await env.DB.prepare("SELECT 1 FROM preview_subscription_settings WHERE scope=? AND enabled=1 AND allow_email=1 AND json_array_length(allowed_events)>0").bind(scope).first()
+    : await env.DB.prepare("SELECT 1 FROM subscription_settings WHERE id=1 AND enabled=1 AND allow_email=1 AND json_array_length(allowed_events)>0").first()
+  return !!settings
+}
+
+async function requireSubscriberDelivery(env: Env, requested: unknown): Promise<void> {
+  if (requested !== undefined && typeof requested !== 'boolean') throw new HttpError(400, 'Invalid subscriber notification setting')
+  if (requested === true && !await subscriberDeliveryReady(env)) throw new HttpError(503, 'Subscriber delivery is unavailable')
 }
 
 async function notificationsReady(env: Env): Promise<boolean> {
@@ -207,7 +232,7 @@ function safeAuditDetails(input: unknown): Json {
 function parsedAuditDetails(value: unknown): Json {
   try { return safeAuditDetails(JSON.parse(String(value))) } catch { return {} }
 }
-async function auditPage(storage: ApplicationStorage, request: Request): Promise<Response> {
+async function auditPage(storage: ApplicationStorage, request: Request, previewScope: string | null): Promise<Response> {
   const params = new URL(request.url).searchParams
   const number = (key: string, fallback: number, min: number, max: number) => {
     const raw = params.get(key)
@@ -227,8 +252,8 @@ async function auditPage(storage: ApplicationStorage, request: Request): Promise
     if (value.length > 200) return bad(`Invalid ${key}`)
     query[key] = value
   }
-  const { entries, total } = await storage.records.auditPage(query)
-  return json({ entries: entries.map(({ details, ...row }) => ({ ...row, entityName: row.entityId, diff: parsedAuditDetails(details) })), total, page, limit, pages: Math.max(1, Math.ceil(total / limit)) })
+  const { entries, total } = await storage.records.auditPage(query, previewScope)
+  return json({ entries: entries.map(({ details, previewScope: scope, ...row }) => ({ ...row, entityName: row.entityId, diff: { ...parsedAuditDetails(details), ...(scope && /^[0-9a-f]{64}$/.test(scope) ? { previewScope: scope } : {}) } })), total, page, limit, pages: Math.max(1, Math.ceil(total / limit)) })
 }
 async function replayReceipt(storage: ApplicationStorage, ctx: ReceiptContext, row: Receipt): Promise<Response> {
   const body = ctx.body, id = row.result_id, version = row.result_version
@@ -340,8 +365,8 @@ async function api(request: Request, env: Env, user: User, path: string, receipt
     if (resource === 'components' && !recordId) return json(await listComponents(storage, await storage.records.incidents(false), await storage.records.maintenance(false, Date.now()), env))
     if (resource === 'users' && !recordId) return json(await storage.identities.list())
     if (resource === 'audit' && !recordId) {
-      const rows = await storage.records.recentAudit()
-      return json(rows.map(({ userEmail, timestamp, details, ...row }) => ({ ...row, actorEmail: userEmail, createdAt: timestamp, details: JSON.stringify(parsedAuditDetails(details)) })))
+      const rows = await storage.records.recentAudit(subscriberScope(env))
+      return json(rows.map(({ userEmail, timestamp, details, previewScope, ...row }) => ({ ...row, actorEmail: userEmail, createdAt: timestamp, details: JSON.stringify(parsedAuditDetails(details)), ...(previewScope && /^[0-9a-f]{64}$/.test(previewScope) ? { previewScope } : {}) })))
     }
     if (resource === 'checks' && !recordId) {
       const checks = await storage.monitors.list()
@@ -391,7 +416,7 @@ async function api(request: Request, env: Env, user: User, path: string, receipt
       const message = string(body.body, 'body')
       const ids = componentIds(body.componentIds ?? [])
       if (!await storage.records.componentsExist(ids)) bad('Unknown component')
-      const replay = await storage.records.createIncident({ id: incidentId, title, impact, status: 'investigating', draft: true, body: message, componentIds: ids, now, actorEmail: user.email, receipt, includeAlias: false })
+      const replay = await storage.records.createIncident({ id: incidentId, title, impact, status: 'investigating', draft: true, body: message, componentIds: ids, now, actorEmail: user.email, receipt, includeAlias: false, previewScope: subscriberScope(env) })
       if (replay) return replayReceipt(storage, receipt!, replay)
       return json({ id:incidentId,title,impact,status:'investigating',draft:true,componentIds:ids,version:1 },201)
     }
@@ -424,9 +449,13 @@ async function api(request: Request, env: Env, user: User, path: string, receipt
           if (!await storage.records.componentsExist(ids)) bad('Unknown component')
         }
       } else throw new HttpError(404,'Not found')
+      if (!draft && (event === 'publish' || event === 'timeline_update')) await requireSubscriberDelivery(env, body.notifySubscribers)
+      const subscriberNotification = env.SUBSCRIBERS_READY === 'true' && subscriberEmailReady(env) && body.notifySubscribers === true && !draft && (event === 'publish' || event === 'timeline_update')
+        ? { eventType: event === 'publish' ? (status === 'resolved' ? 'incident.resolved' : 'incident.created') : (status === 'resolved' ? 'incident.resolved' : 'incident.updated') }
+        : undefined
       const replay = await storage.records.updateIncident({
         id: recordId, title, impact, status, draft, resolvedAt, now, actorEmail: user.email,
-        version: version(body), receipt, event, componentIds: ids, openingBody, updateBody,
+        version: version(body), receipt, event, componentIds: ids, openingBody, updateBody, previewScope: subscriberScope(env), subscriberNotification,
       })
       if (replay) return replayReceipt(storage, receipt!, replay)
       return json({id:recordId,version:Number(body.version)+1})
@@ -435,13 +464,15 @@ async function api(request: Request, env: Env, user: User, path: string, receipt
   if (resource === 'maintenance') {
     if (method === 'POST' && !recordId) {
       const maintenanceId = id()
+      await requireSubscriberDelivery(env, body.notifySubscribers)
       const name = string(body.name,'name',200)
       const description = body.description === undefined || body.description === '' ? '' : string(body.description,'description')
       const starts = timestamp(body.startsAt,'startsAt'), ends = timestamp(body.endsAt,'endsAt')
       if (ends <= starts) bad('End must be after start')
       const ids = componentIds(body.componentIds ?? [])
       if (!await storage.records.componentsExist(ids)) bad('Unknown component')
-      const replay = await storage.records.createMaintenance({ id: maintenanceId, name, description, startsAt: starts, endsAt: ends, componentIds: ids, now, actorEmail: user.email, receipt })
+      const subscriberNotification = env.SUBSCRIBERS_READY === 'true' && subscriberEmailReady(env) && body.notifySubscribers === true ? { eventType: 'maintenance.scheduled', componentIds: ids } : undefined
+      const replay = await storage.records.createMaintenance({ id: maintenanceId, name, description, startsAt: starts, endsAt: ends, componentIds: ids, now, actorEmail: user.email, receipt, previewScope: subscriberScope(env), subscriberNotification })
       if (replay) return replayReceipt(storage, receipt!, replay)
       return json({id:maintenanceId,name,description,startsAt:starts,endsAt:ends,componentIds:ids,version:1},201)
     }
@@ -469,7 +500,7 @@ async function api(request: Request, env: Env, user: User, path: string, receipt
         }
       } else throw new HttpError(404,'Not found')
       if (ends <= starts) bad('End must be after start')
-      const replay = await storage.records.updateMaintenance({ id: recordId, name, description, startsAt: starts, endsAt: ends, cancelled, componentIds: ids, event, version: version(body), now, actorEmail: user.email, receipt })
+      const replay = await storage.records.updateMaintenance({ id: recordId, name, description, startsAt: starts, endsAt: ends, cancelled, componentIds: ids, event, version: version(body), now, actorEmail: user.email, receipt, previewScope: subscriberScope(env) })
       if (replay) return replayReceipt(storage, receipt!, replay)
       return json({id:recordId,version:Number(body.version)+1})
     }
@@ -536,6 +567,11 @@ async function bspApi(request: Request, env: Env, user: User, path: string, rece
   const storage = resolveStorage(env)
   const method = request.method
   const route = path.slice('/api/v1/bsp'.length)
+  if (route === '/public/subscriptions' || route.startsWith('/public/subscriptions/') || route === '/admin/subscribers' || route.startsWith('/admin/subscribers/')) {
+    if (route.startsWith('/admin/')) requireRole(user, 'operator')
+    if (env.SUBSCRIBERS_READY !== 'true') throw new HttpError(503, 'Subscriptions are unavailable')
+    return subscriberApi(request, env, user, route)
+  }
   if (route === '/admin/static-mirror' || route === '/admin/static-mirror/check' || route === '/admin/static-mirror/test') {
     requireRole(user, 'admin')
     if (!env.FALLBACK_BUCKET || env.FALLBACK_READY !== 'true') throw new HttpError(503, 'Static fallback is unavailable')
@@ -635,7 +671,7 @@ async function bspApi(request: Request, env: Env, user: User, path: string, rece
   }
   if (route === '/admin/audit-log' && method === 'GET') {
     requireRole(user, 'admin')
-    return auditPage(storage, request)
+    return auditPage(storage, request, subscriberScope(env))
   }
   const aliases = await storage.records.aliases()
   const refreshAliases = async () => {
@@ -845,7 +881,7 @@ async function bspApi(request: Request, env: Env, user: User, path: string, rece
     const notificationsAvailable = await notificationsReady(env)
     const historyAvailable = await storage.history.available()
     const actionsAvailable = vaultAvailable && env.ACTIONS_READY === 'true' && actionEndpoints(env.ACTION_ENDPOINTS).size > 0
-    return json({ supportedRoutes: ['/admin/', '/admin/monitors', '/admin/incidents', '/admin/maintenance', '/admin/users', '/admin/audit-log', '/admin/system-health', ...(historyAvailable ? ['/admin/delivery-history'] : []), ...(env.BACKUPS && env.BACKUPS_READY === 'true' ? ['/admin/backups'] : []), ...(vaultAvailable ? ['/admin/vault'] : []), ...(notificationsAvailable ? ['/admin/notifications'] : []), ...(actionsAvailable ? ['/admin/actions'] : []), ...(env.FALLBACK_BUCKET && env.FALLBACK_READY === 'true' ? ['/admin/static-fallback'] : [])], vault: vaultAvailable, monitorAuth: vaultAvailable && env.MONITOR_AUTH_READY === 'true', monitorRequest: env.MONITOR_REQUEST_READY === 'true', subscriptions: false, notifications: notificationsAvailable, actions: actionsAvailable, dependencies: true, templates: false, recurringMaintenance: false, retentionDays: 14, monitorModal: env.MONITOR_MODAL === 'upstream' })
+    return json({ supportedRoutes: ['/admin/', '/admin/monitors', '/admin/incidents', '/admin/maintenance', '/admin/users', '/admin/audit-log', '/admin/system-health', ...(env.SUBSCRIBERS_READY === 'true' ? ['/admin/subscribers'] : []), ...(historyAvailable ? ['/admin/delivery-history'] : []), ...(env.BACKUPS && env.BACKUPS_READY === 'true' ? ['/admin/backups'] : []), ...(vaultAvailable ? ['/admin/vault'] : []), ...(notificationsAvailable ? ['/admin/notifications'] : []), ...(actionsAvailable ? ['/admin/actions'] : []), ...(env.FALLBACK_BUCKET && env.FALLBACK_READY === 'true' ? ['/admin/static-fallback'] : [])], vault: vaultAvailable, monitorAuth: vaultAvailable && env.MONITOR_AUTH_READY === 'true', monitorRequest: env.MONITOR_REQUEST_READY === 'true', subscriptions: env.SUBSCRIBERS_READY === 'true', subscriberDelivery: await subscriberDeliveryReady(env), notifications: notificationsAvailable, actions: actionsAvailable, dependencies: true, templates: false, recurringMaintenance: false, retentionDays: 14, monitorModal: env.MONITOR_MODAL === 'upstream' })
   }
   if (method === 'GET' && route === '/public/locales') return json([])
   if (method === 'GET' && route.startsWith('/public/locales/')) return json({ translations: {} })
@@ -920,10 +956,12 @@ async function bspApi(request: Request, env: Env, user: User, path: string, rece
     const status = choice(body.status ?? 'investigating', 'status', incidentStatuses.slice(0, 3))
     const message = string(body.body, 'body')
     if (typeof body.draft !== 'boolean') bad('Invalid draft')
+    if (!body.draft) await requireSubscriberDelivery(env, body.notifySubscribers)
     const ids = componentUuids(body.monitorIds ?? [])
     if (!await storage.records.componentsExist(ids)) bad('Unknown component')
     const now = Date.now()
-    const replay = await storage.records.createIncident({ id: incidentId, title, impact, status, draft: body.draft as boolean, body: message, componentIds: ids, now, actorEmail: user.email, receipt, includeAlias: true })
+    const subscriberNotification = !body.draft && env.SUBSCRIBERS_READY === 'true' && subscriberEmailReady(env) && body.notifySubscribers === true ? { eventType: 'incident.created', componentIds: ids } : undefined
+    const replay = await storage.records.createIncident({ id: incidentId, title, impact, status, draft: body.draft as boolean, body: message, componentIds: ids, now, actorEmail: user.email, receipt, includeAlias: true, previewScope: subscriberScope(env), subscriberNotification })
     if (replay) return replayReceipt(storage, receipt!, replay)
     const alias = await storage.records.alias('incident', incidentId)
     return json({ id: alias ?? undefined, version: 1 }, 201)
@@ -967,6 +1005,10 @@ async function buildFallbackSnapshot(env: Env, intervalSeconds: number) {
 }
 
 export async function scheduledFallback(env: Env): Promise<void> {
+  if (env.SUBSCRIBERS_READY === 'true' && subscriberEmailReady(env)) {
+    try { await flushSubscriberDeliveries(env) }
+    catch { console.error(JSON.stringify({ event: 'subscriber_dispatch_failed' })) }
+  }
   if (env.FALLBACK_BUCKET && env.FALLBACK_READY === 'true') {
     resolveStorage(env)
     try { await publishFallback(env.FALLBACK_BUCKET, interval => buildFallbackSnapshot(env, interval), true) }
@@ -1014,7 +1056,7 @@ export default {
         const resource = /^\/api\/v1\/admin\/([^/]+)/.exec(normalized)?.[1]
         if (!resource || !['components','incidents','maintenance','checks','users','monitors'].includes(resource)) throw new HttpError(400, 'Idempotency is not available for this route')
         requireRole(user, ['checks','users'].includes(resource) ? 'admin' : 'operator')
-        receipt = await receiptContext(request, user)
+        receipt = await receiptContext(request, user, subscriberScope(env))
         if (receipt) {
           const existing = await storage.receipts.find(receipt)
           if (existing) return replayReceipt(storage, receipt, existing)
@@ -1039,6 +1081,7 @@ export default {
       if (error instanceof StorageConfigurationError) return json({error:'Storage unavailable'},503)
       if (error instanceof FallbackConflictError) return json({error:'Static fallback changed. Reload and try again.'},409)
       if (error instanceof ActionError) return json({error:error.message},error.status)
+      if (error instanceof SubscriberError) return json({error:error.message},error.status)
       if (error instanceof ChannelError) return json({error:error.message},error.status)
       if (error instanceof VaultError) return json({error:error.message},error.status)
       if (error instanceof ReceiptError) return json({error:error.message,...(error.code ? {code:error.code} : {})},error.status)
