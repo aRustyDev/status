@@ -1,0 +1,15 @@
+{"check":"transport-source-pin","commit":"70fa04dc4fa89b265cc37daec29bd7454325fb61","image":"sha256:57c72fd2a128e416c7fcc499958864df5301e940bca0a56f58fddf30ffc07777"}
+{"check":"fresh-bootstrap","base":"327cec77ed9b09063b461ee99926984ba72aa167","bundles":{"gateway":"c961e41f2fa8e7818fb46a24001b202773ac74af272cd5186cd3a3934b9e108a","api":"86f101761def47d9f0bddb521dc235b121c0e194239efd17933d3550dacc6611","assets":"37fb9dd68757782e2b19b43a97a8c8df17cb622ab3f4d72a027d86ce47af6910"},"migrations":25}
+{"check":"access-origin-draft-and-stale"}
+{"check":"outbox-failure-rolls-back-publication"}
+{"check":"atomic-publication-and-exact-replay","version":2,"auditRows":2,"receipts":2}
+{"check":"restart-read-and-replay"}
+{"check":"staging-relay-fenced"}
+{"check":"loss-of-admission-ack-reconciled","eventId":"17467632-b6d2-4bc9-9450-7c260db07c40","revision":2,"attempts":2}
+{"check":"receiver-outage-retains-obligation","eventId":"17467632-b6d2-4bc9-9450-7c260db07c40","pendingAttempts":1}
+{"check":"signed-effect-and-lost-delivery-ack","eventId":"17467632-b6d2-4bc9-9450-7c260db07c40","effects":1,"sha":"fa8cc376c0a18db5e4f4ec00dd758f963c29f8be9ca7d8746a7f63c437af7bd0","keyVersion":1}
+{"check":"independent-test-alert-acknowledged","receiverReceipts":1,"deliveryHistory":"sent"}
+{"check":"bsp-visible-create-replay","revision":1,"effects":1}
+{"check":"drained-producer-revoked"}
+{"check":"local-fixture-removed"}
+{"check":"transport-fixture-removed","container":true,"scratch":true}

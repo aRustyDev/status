@@ -24,7 +24,7 @@ const TTL = 24 * 60 * 60 * 1000
 const SKEW = 5 * 60 * 1000
 const KEY = /^(\d{13})\.([0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/i
 
-export async function boundedBody(request: Request, clone = true, timeoutMs = 15_000): Promise<string> {
+export async function boundedBody(request: Request | Response, clone = true, timeoutMs = 15_000): Promise<string> {
   const limit = 256_000, length = request.headers.get('content-length')
   if (length && (!/^\d+$/.test(length) || Number(length) > limit)) throw new ReceiptError(413, 'Request body too large')
   const stream = (clone ? request.clone() : request).body

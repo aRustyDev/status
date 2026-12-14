@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { log as print } from 'node:console'
-import { createHash, randomUUID } from 'node:crypto'
+import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { access, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -10,6 +10,7 @@ import { fileURLToPath, URL } from 'node:url'
 import { build } from 'esbuild'
 import { exportJWK, generateKeyPair, SignJWT } from 'jose'
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare'
+import { createAetherspriteFixture } from './deja-aethersprite-fixture.mjs'
 
 const root = fileURLToPath(new URL('../../..', import.meta.url))
 const manifest = JSON.parse(await readFile(join(root, '.github/previews.yml'), 'utf8'))
@@ -57,16 +58,32 @@ const keySource = async request => {
 }
 const common = { modules: true, compatibilityDate: date }
 
-function start() {
-  const apiWorker = scope => ({
-    ...common, name: scope, script: api,
-    d1Databases: { DB: databaseId },
-    bindings: {
-      API_SCOPE: scope, ACCESS_TEAM_DOMAIN: new URL(issuer).hostname,
-      ACCESS_AUD: audience, GATUS_REQUIRED: 'false', ENDPOINTS: '[]',
-    },
-    outboundService: keySource,
-  })
+let transport
+const vaultKey = randomBytes(32).toString('hex')
+function start(environment = 'local') {
+  const apiWorker = scope => {
+    const withTransport = scope === 'operations' && transport
+    return {
+      ...common, name: scope, script: api,
+      d1Databases: { DB: databaseId },
+      bindings: {
+        API_SCOPE: scope, ACCESS_TEAM_DOMAIN: new URL(issuer).hostname,
+        ACCESS_AUD: audience, GATUS_REQUIRED: 'false', ENDPOINTS: '[]', DEPLOYMENT_ENVIRONMENT: environment,
+        ...(withTransport && {
+          LOCAL_AETHERSPRITE_APPLICATION_ID: transport.app, LOCAL_AETHERSPRITE_TOKEN: transport.token,
+          ...(environment === 'local' && {
+            CHANNELS_READY: 'true', VAULT_ENCRYPTION_KEY: vaultKey,
+            CHANNEL_ENDPOINTS: JSON.stringify([{ id: 'local-alert', name: 'Local alert', url: transport.alertUrl,
+              binding: 'LOCAL_ALERT', serviceId: 'local-alert-fixture' }]),
+          }),
+        }),
+      },
+      outboundService: keySource,
+      ...(withTransport && { serviceBindings: {
+        LOCAL_AETHERSPRITE: transport.producerBinding, LOCAL_ALERT: transport.alertBinding,
+      } }),
+    }
+  }
   const uiWorker = name => ({
     ...common, name: name + '-ui', script: assets, outboundService: blockedEgress,
     assets: { directory: assetDirectory(name), binding: 'ASSETS', run_worker_first: true, routerConfig: { has_user_worker: true } },
@@ -109,6 +126,12 @@ const log = (check, details = {}) => print(JSON.stringify({ check, ...details })
 const key = () => Date.now() + '.' + randomUUID()
 
 try {
+  if (process.env.DEJA_FIXTURE_TRANSPORT) {
+    transport = await createAetherspriteFixture({
+      source: process.env.DEJA_FIXTURE_TRANSPORT, port: process.env.DEJA_FIXTURE_PORT,
+      password: process.env.DEJA_FIXTURE_PASSWORD,
+    })
+  }
   for (const name of ['admin', 'status']) await access(join(assetDirectory(name), 'index.html'))
   await writeFile(config, JSON.stringify({
     name: 'deja-local-bootstrap', compatibility_date: date, send_metrics: false,
@@ -116,7 +139,8 @@ try {
   }), { mode: 0o600 })
   execFileSync('npm', ['exec', '-w', '@status/worker', '--offline', '--', 'wrangler',
     'd1', 'migrations', 'apply', 'DB', '--local', '--force', '--config', config, '--persist-to', fixture], {
-    cwd: root, stdio: ['ignore', 'ignore', 'inherit'], env: { ...process.env, WRANGLER_SEND_METRICS: 'false' },
+    cwd: root, stdio: ['ignore', 'ignore', 'inherit'],
+    env: { ...process.env, WRANGLER_SEND_METRICS: 'false', WRANGLER_LOG_PATH: join(fixture, 'wrangler.log') },
   })
 
   runtime = start()
@@ -166,7 +190,10 @@ try {
   const draft = await request(admin, 201, { ...mutation, raw: draftBody, key: key() })
   assert.equal(draft.draft, true)
   const publish = admin + '/' + draft.id + '/publish'
+  const outbox = async (database = db) => (await database.prepare(
+    'SELECT * FROM incident_publication_outbox ORDER BY event_id').all()).results
   const state = async () => ({
+    outbox: await outbox(),
     row: await db.prepare('SELECT draft,version FROM incidents WHERE id=?').bind(draft.id).first(),
     audit: (await db.prepare("SELECT action,actor_email FROM audit_events WHERE entity_id=? ORDER BY rowid").bind(draft.id).all()).results,
     receipts: (await db.prepare('SELECT status,result_version FROM mutation_receipts WHERE result_id=? ORDER BY result_version').bind(draft.id).all()).results,
@@ -189,6 +216,13 @@ try {
   assert.deepEqual(await state(), draftState)
   assert.deepEqual(await request(board, 200, { role: 'viewer' }), [])
   await db.prepare('DROP TRIGGER fixture_reject_publish').run()
+  if (transport) {
+    await db.prepare("CREATE TRIGGER fixture_reject_outbox BEFORE INSERT ON incident_publication_outbox BEGIN SELECT RAISE(ABORT, 'synthetic outbox failure'); END").run()
+    await request(publish, 500, publishRequest)
+    assert.deepEqual(await state(), draftState)
+    await db.prepare('DROP TRIGGER fixture_reject_outbox').run()
+    log('outbox-failure-rolls-back-publication')
+  }
   const result = await request(publish, 200, publishRequest)
   assert.deepEqual(result, { id: draft.id, version: 2 })
   assert.deepEqual(await request(publish, 200, publishRequest), result)
@@ -215,9 +249,100 @@ try {
   const restarted = await runtime.getD1Database('DB', 'operations')
   const counted = await restarted.prepare('SELECT count(*) AS count FROM mutation_receipts').first()
   assert.equal(counted.count, 2)
+  assert.deepEqual(await outbox(restarted), committed.outbox)
   log('restart-read-and-replay')
+
+  if (transport) {
+    const [row] = committed.outbox
+    assert.equal(committed.outbox.length, 1)
+    assert.equal(row.revision, 2)
+    assert.equal(row.envelope_version, 1)
+    assert.equal(row.state, 'pending')
+    assert.deepEqual(JSON.parse(JSON.parse(row.wire_body).payload), { schema_version: 1, incident_id: draft.id, revision: 2 })
+    assert.equal(transport.admissions.length, 0)
+
+    // Leave every binding present under the hosted environment label to check the delivery fence.
+    await runtime.dispose()
+    runtime = start('staging')
+    const tick = async () => {
+      const operations = await runtime.getWorker('operations')
+      assert.equal((await operations.scheduled({ cron: '* * * * *' })).outcome, 'ok')
+    }
+    await tick()
+    const hosted = await runtime.getD1Database('DB', 'operations')
+    const hostedDraft = await request(admin, 201, { ...mutation, raw: draftBody, key: key() })
+    await request(admin + '/' + hostedDraft.id + '/publish', 200, { ...mutation, raw, key: key() })
+    assert.deepEqual(await outbox(hosted), committed.outbox)
+    assert.equal(transport.admissions.length, 0)
+    log('staging-relay-fenced')
+
+    await runtime.dispose()
+    runtime = start()
+    const local = await runtime.getD1Database('DB', 'operations')
+    await tick()
+    const [lostAck] = await outbox(local)
+    assert.equal(lostAck.state, 'pending')
+    assert.equal(lostAck.last_outcome, 'unconfirmed')
+    assert.equal(lostAck.attempt_count, 1)
+    await tick()
+    assert.equal(transport.admissions.length, 1)
+    await local.prepare('UPDATE incident_publication_outbox SET next_attempt_at=0 WHERE event_id=?').bind(row.event_id).run()
+    await tick()
+    const [forwarded] = await outbox(local)
+    assert.equal(forwarded.event_id, row.event_id)
+    assert.equal(forwarded.state, 'admitted')
+    assert.equal(forwarded.last_outcome, 'already_ingested')
+    assert.equal(forwarded.attempt_count, 2)
+    assert.equal(forwarded.wire_body, row.wire_body)
+    log('loss-of-admission-ack-reconciled', { eventId: row.event_id, revision: row.revision, attempts: 2 })
+
+    await transport.prove({ eventId: row.event_id, wireBody: row.wire_body, log, async readBoard() {
+      const visible = await request(board, 200, { role: 'viewer' })
+      assert.deepEqual(visible.find(({ id }) => id === draft.id), published[0])
+    } })
+
+    const asAdmin = { role: 'bootstrap' }
+    const vaults = '/api/v1/bsp/admin/vaults'
+    const channels = '/api/v1/bsp/admin/notifications/channels'
+    const post = (path, status, body, actor = asAdmin) => request(path, status, { ...actor, raw: JSON.stringify(body) })
+    const vault = await post(vaults, 201, { name: 'Local alert fixture' })
+    const secret = await post(vaults + '/' + vault.id + '/secrets', 201, {
+      name: 'Local alert token', type: 'value', value: transport.alertToken,
+    })
+    const channel = await post(channels, 201, { name: 'Local alert', endpointId: 'local-alert',
+      vaultId: vault.id, secretId: secret.id, enabled: false, checkIds: [], expectedChecks: [] })
+    const testAlert = channels + '/' + channel.id + '/test'
+    await post(testAlert, 403, { version: 1 }, mutation)
+    await post(testAlert, 200, { version: 1 })
+    await transport.verifyAlert()
+    const history = await local.prepare('SELECT result FROM notification_test_deliveries WHERE channel_id=?').bind(channel.id).all()
+    assert.deepEqual(history.results, [{ result: 'sent' }])
+    log('independent-test-alert-acknowledged', { receiverReceipts: 1, deliveryHistory: 'sent' })
+
+    const bspIncidents = '/api/v1/bsp/admin/incidents'
+    const visibleCreate = { ...mutation, raw: JSON.stringify({
+      title: 'Synthetic visible create', body: 'BSP compatibility', impact: 'minor', draft: false,
+    }), key: key() }
+    const visible = await request(bspIncidents, 201, visibleCreate)
+    assert.equal(typeof visible.id, 'number')
+    assert.deepEqual(await request(bspIncidents, 201, visibleCreate), visible)
+    const visibleEvents = (await outbox(local)).filter(event => event.event_id !== row.event_id)
+    assert.equal(visibleEvents.length, 1)
+    assert.equal(visibleEvents[0].revision, 1)
+    await tick()
+    await transport.deliverVisibleCreate(visibleEvents[0].event_id)
+    log('bsp-visible-create-replay', { revision: 1, effects: 1 })
+
+    await transport.revoke(row.wire_body)
+    await tick()
+    assert.equal(transport.admissions.length, 3)
+    assert((await outbox(local)).every(event => event.state === 'admitted'))
+    log('drained-producer-revoked')
+  } else {
+    assert.deepEqual(committed.outbox, [])
+  }
 } finally {
-  try { await runtime?.dispose() }
+  try { await Promise.all([runtime?.dispose(), transport?.close()]) }
   finally {
     await rm(fixture, { recursive: true, force: true })
     await assert.rejects(access(fixture), { code: 'ENOENT' })

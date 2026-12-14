@@ -15,8 +15,9 @@ import { checkFallback, FallbackConflictError, getFallback, publishFallback, sav
 import { boundedBody, receiptContext, ReceiptError, type Receipt, type ReceiptContext } from './idempotency'
 import { resolveStorage, StorageConfigurationError } from './storage/config'
 import type { ApplicationStorage, AuditQuery, MonitorMutation, Role, StoredCheck, User } from './storage/contract'
+import { localPublicationRelay, relayPublications, type PublicationRelayEnv } from './publication-relay'
 
-interface Env extends EmailChannelEnv {
+interface Env extends EmailChannelEnv, PublicationRelayEnv {
   DB: D1Database
   STATUS_STORAGE_BACKEND?: string
   VAULT_ENCRYPTION_KEY?: string
@@ -35,7 +36,6 @@ interface Env extends EmailChannelEnv {
   ACCESS_AUD: string
   PREVIEW_BROWSER_CLIENT_ID?: string
   PREVIEW_BROWSER_ORIGIN?: string
-  DEPLOYMENT_ENVIRONMENT?: string
   ENDPOINTS: string
   OAUTH2_PROVIDERS?: string
   GATUS?: GatusBinding
@@ -427,6 +427,7 @@ async function api(request: Request, env: Env, user: User, path: string, receipt
       const replay = await storage.records.updateIncident({
         id: recordId, title, impact, status, draft, resolvedAt, now, actorEmail: user.email,
         version: version(body), receipt, event, componentIds: ids, openingBody, updateBody,
+        publicationApplicationId: event === 'publish' ? localPublicationRelay(env)?.applicationId : undefined,
       })
       if (replay) return replayReceipt(storage, receipt!, replay)
       return json({id:recordId,version:Number(body.version)+1})
@@ -923,7 +924,11 @@ async function bspApi(request: Request, env: Env, user: User, path: string, rece
     const ids = componentUuids(body.monitorIds ?? [])
     if (!await storage.records.componentsExist(ids)) bad('Unknown component')
     const now = Date.now()
-    const replay = await storage.records.createIncident({ id: incidentId, title, impact, status, draft: body.draft as boolean, body: message, componentIds: ids, now, actorEmail: user.email, receipt, includeAlias: true })
+    const replay = await storage.records.createIncident({
+      id: incidentId, title, impact, status, draft: body.draft as boolean, body: message, componentIds: ids,
+      now, actorEmail: user.email, receipt, includeAlias: true,
+      publicationApplicationId: !body.draft ? localPublicationRelay(env)?.applicationId : undefined,
+    })
     if (replay) return replayReceipt(storage, receipt!, replay)
     const alias = await storage.records.alias('incident', incidentId)
     return json({ id: alias ?? undefined, version: 1 }, 201)
@@ -964,6 +969,11 @@ async function buildFallbackSnapshot(env: Env, intervalSeconds: number) {
   const monitors = status.monitors as Array<{ id: number; source?: string }>
   const uptimeEntries = await Promise.all(monitors.filter(monitor => monitor.source !== 'gatus').map(async monitor => [String(monitor.id), await read(`monitor/${monitor.id}/uptime?days=14`)] as const))
   return { schemaVersion: 1, generatedAt: Date.now(), intervalSeconds, showBanner: true, status, layout, incidents, maintenances, uptime: Object.fromEntries(uptimeEntries), locales, translations: {} }
+}
+
+export async function scheduledPublicationRelay(env: Env): Promise<void> {
+  const relay = localPublicationRelay(env)
+  if (relay) await relayPublications(env.DB, relay)
 }
 
 export async function scheduledFallback(env: Env): Promise<void> {
