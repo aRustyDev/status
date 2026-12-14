@@ -79,5 +79,5 @@ test('unapproved schema releases strip subscriber-specific variables and binding
   assert.equal(api.vars.SUBSCRIBER_EMAIL_FROM,undefined)
   assert.equal(api.vars.SUBSCRIBER_EMAIL_DESTINATIONS,undefined)
   assert.equal(api.vars.SUBSCRIBERS_READY,'false')
-  assert.deepEqual(api.send_email,[{name:'EMAIL'}])
+  assert.equal(api.send_email,undefined)
 })

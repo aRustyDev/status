@@ -19,6 +19,14 @@ test('selects only the Worker secrets of the deployed environment', () => {
   assert.throws(() => selectWorkerSecrets(secrets, 'prod'), /Invalid Worker secret environment/)
 })
 
+test('schema Worker secrets cannot override delivery controls', () => {
+  const api = { VAULT_ENCRYPTION_KEY: 'release-key', EMAIL_READY: 'true', CHANNEL_ENDPOINTS: '[{}]', SUBSCRIBER_EMAIL_FROM: 'fixture@example.test' }
+  const secrets = { environments: Object.fromEntries(['dev', 'stage', 'schema'].map(name => [name, { workers: { ...workers(), api } }])) }
+  assert.deepEqual(selectWorkerSecrets(secrets, 'schema').api, { VAULT_ENCRYPTION_KEY: 'release-key' })
+  assert.deepEqual(selectWorkerSecrets(secrets, 'stage').api, api)
+  assert.deepEqual(selectWorkerSecrets(secrets, 'dev').api, api)
+})
+
 test('activation uses staging gateway Access identity for all preview environments', () => {
   const config = { environments: { stage: { accessTeamDomain: 'stage.cloudflareaccess.com', accessAud: 'stage-aud' }, dev: { accessTeamDomain: 'dev.cloudflareaccess.com', accessAud: 'dev-aud' } } }
   assert.deepEqual(activationIdentity(config, { 'cf-access-client-id': 'service.access' }), { accessTeamDomain: 'stage.cloudflareaccess.com', accessAud: 'stage-aud', serviceTokenId: 'service.access' })

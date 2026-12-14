@@ -37,6 +37,42 @@ test('creates a private release stack with the selected database and disabled sc
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
 
+test('ordinary schema previews ignore inherited delivery settings and shared bindings', t => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'schema-delivery-off-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const inheritedVars = { EMAIL_READY: 'true', CHANNELS_READY: 'true', ACTIONS_READY: 'true', CHANNEL_ENDPOINTS: '[{}]', ACTION_ENDPOINTS: '[{}]' }
+  const inherited = {
+    ...settings,
+    endpoints: '[{}]',
+    apiVars: { ...inheritedVars },
+    probeVars: { ...inheritedVars },
+    extraServices: { probe: [{ binding: 'CAS_PROBE', service: 'status-cas-probe-staging' }] },
+    vpcServices: [{ binding: 'GRAFANA_HEALTH', service_id: 'shared' }],
+    resourceBindings: { api: { send_email: [{ name: 'EMAIL' }] } },
+  }
+  const schema = createBranchConfigs({ settings: { ...inherited, previewEnvironment: 'schema' }, selector, sha, branchDir: '/feature', dir })
+  const read = id => JSON.parse(readFileSync(path.join(dir, `${id}.json`)))
+  assert.equal(schema.order.length, 7)
+  for (const id of schema.order) {
+    const config = read(id)
+    assert.deepEqual(config.triggers.crons, [])
+    assert.equal(config.send_email, undefined)
+    assert.equal(config.vpc_services, undefined)
+    assert.ok(config.services.every(service => Object.values(schema.names).includes(service.service)))
+    for (const name of ['EMAIL_READY', 'CHANNELS_READY', 'ACTIONS_READY', 'SUBSCRIBERS_READY', 'SUBSCRIBER_EMAIL_READY']) assert.equal(config.vars[name], 'false')
+    for (const name of ['ENDPOINTS', 'CHANNEL_ENDPOINTS', 'ACTION_ENDPOINTS']) assert.equal(config.vars[name], '[]')
+  }
+  assert.equal(read('api').vars.ACCESS_AUD, settings.accessAud)
+  assert.equal(read('api').d1_databases[0].database_id, settings.d1DatabaseId)
+  for (const previewEnvironment of ['dev', 'stage']) {
+    createBranchConfigs({ settings: { ...inherited, previewEnvironment }, selector, sha, branchDir: '/feature', dir })
+    assert.equal(read('api').vars.EMAIL_READY, 'true')
+    assert.deepEqual(read('api').send_email, inherited.resourceBindings.api.send_email)
+    assert.deepEqual(read('probe').vpc_services, inherited.vpcServices)
+    assert.deepEqual(read('probe').services, inherited.extraServices.probe)
+  }
+})
+
 test('stale fixture fallback creates a side-effect-free stack with no shared bindings', () => {
   const dir=mkdtempSync(path.join(tmpdir(),'branch-fallback-test-'))
   try {
