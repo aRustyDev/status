@@ -6,6 +6,16 @@ import { fixtureCatalog } from './fixture-catalog.mjs'
 
 const traceObservability = { enabled: true, traces: { enabled: true, head_sampling_rate: 1 } }
 const allowedBindings = new Set(['r2_buckets','kv_namespaces','hyperdrive','analytics_engine_datasets','durable_objects','queues','send_email'])
+export const schemaDeliveryDefaults = Object.freeze({
+  ACTIONS_READY: 'false',
+  CHANNELS_READY: 'false',
+  EMAIL_READY: 'false',
+  SUBSCRIBERS_READY: 'false',
+  SUBSCRIBER_EMAIL_READY: 'false',
+  ACTION_ENDPOINTS: '[]',
+  CHANNEL_ENDPOINTS: '[]',
+  ENDPOINTS: '[]',
+})
 
 export function createBranchConfigs({ settings, selector, sha, branchDir, dir, subscriber = null, appId }) {
   if (!/^branch-[0-9a-f]{24}$/.test(selector) || !/^[0-9a-f]{40}$/.test(sha)) throw new Error('Invalid branch release identity')
@@ -14,6 +24,9 @@ export function createBranchConfigs({ settings, selector, sha, branchDir, dir, s
   const stem = app.workerStem(selector, sha)
   const names = Object.fromEntries(Object.entries(components).map(([id,c]) => [id, stem + '-' + c.suffix]))
   const order = Object.keys(components)
+  const schema = settings.previewEnvironment === 'schema'
+  const extraServices = schema ? {} : settings.extraServices || {}
+  const resourceBindings = schema ? {} : settings.resourceBindings || {}
   const fixture = settings.isolatedFixture
   const oauth2Traces = fixture?.oauth2Traces === true
   if (fixture && subscriber) throw new Error('Legacy subscriber approval and isolated fixtures are mutually exclusive')
@@ -43,7 +56,7 @@ export function createBranchConfigs({ settings, selector, sha, branchDir, dir, s
     // Services must exist before the Workers which consume them.
     order.unshift('fixture')
   }
-  for (const key of Object.keys(settings.resourceBindings || {})) if (!Object.hasOwn(names,key)) throw new Error('Unexpected component binding')
+  for (const key of Object.keys(resourceBindings)) if (!Object.hasOwn(names,key)) throw new Error('Unexpected component binding')
   const fixtureService = fixture && { binding: 'PREVIEW_FIXTURE', service: names.fixture }
   const catalog = fixture && fixtureCatalog(names.fixture, sha, Boolean(fixture.casSource), fixture.oauth2 === true)
   const fixtureEndpoints = fixture && JSON.stringify(catalog.endpoints)
@@ -112,13 +125,14 @@ export function createBranchConfigs({ settings, selector, sha, branchDir, dir, s
       else if (!(key in vars)) throw new Error('Missing environment setting ' + source)
     }
     if (component.subscriberScope) vars.PREVIEW_SUBSCRIBER_SCOPE = createHash('sha256').update(selector).digest('hex')
-    if (settings.previewEnvironment === 'schema' && (!subscriber || id !== 'api')) {
+    if (schema) {
       for (const key of Object.keys(vars)) if (key.startsWith('SUBSCRIBER_')) delete vars[key]
+      Object.assign(vars, schemaDeliveryDefaults)
     }
     if (subscriber && id === 'api') Object.assign(vars, { PREVIEW_BRANCH_MODE:'schema', PREVIEW_SELECTOR:selector, PREVIEW_SLOT:'1', PREVIEW_TARGET:'a', SUBSCRIBERS_READY:'true', SUBSCRIBER_EMAIL_READY:'true', SUBSCRIBER_EMAIL_FROM:subscriber.sender, SUBSCRIBER_EMAIL_DESTINATIONS:JSON.stringify([{id:'preview-test',name:'Preview test',address:subscriber.recipient}]), SUBSCRIBER_PUBLIC_URL:subscriber.publicUrl })
     if (component.releaseVar || id === 'gateway') vars.PREVIEW_RELEASE = sha
     if (id === 'gateway') vars.PREVIEW_SELECTOR = selector
-    const services = [...(settings.extraServices?.[id] || []), ...Object.entries(component.services || {}).map(([binding,target]) => ({ binding, service:names[target] }))]
+    const services = [...(extraServices[id] || []), ...Object.entries(component.services || {}).map(([binding,target]) => ({ binding, service:names[target] }))]
     if (fixture && ['api', 'statusApi', 'monitoring', 'probe'].includes(id)) {
       if (services.some(service => ['PREVIEW_FIXTURE', 'CAS_PROBE'].includes(service.binding))) throw new Error('Conflicting fixture service')
       services.push(fixtureService)
@@ -149,14 +163,10 @@ export function createBranchConfigs({ settings, selector, sha, branchDir, dir, s
       if (!settings.d1DatabaseId || !settings.d1DatabaseName) throw new Error('Missing database identity')
       config.d1_databases = [{ binding:'DB', database_id:settings.d1DatabaseId, database_name:settings.d1DatabaseName }]
     }
-    if (component.vpc) config.vpc_services = settings.vpcServices || []
-    for (const [key,value] of Object.entries(settings.resourceBindings?.[id] || {})) {
+    if (component.vpc && !schema) config.vpc_services = settings.vpcServices || []
+    for (const [key,value] of Object.entries(resourceBindings[id] || {})) {
       if (!allowedBindings.has(key) || (key === 'queues' && (!value || Object.keys(value).some(k => k !== 'producers')))) throw new Error('Unsupported resource binding ' + key)
       config[key] = value
-    }
-    if (settings.previewEnvironment === 'schema' && (!subscriber || id !== 'api') && Array.isArray(config.send_email)) {
-      config.send_email = config.send_email.filter(binding => binding?.name !== 'SUBSCRIBER_EMAIL')
-      if (!config.send_email.length) delete config.send_email
     }
     if (subscriber && id === 'api') {
       if (!appId) throw new Error('Missing schema authorization service')

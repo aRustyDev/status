@@ -10,7 +10,7 @@ import path from 'node:path'
 import { githubBranches } from './branch-github.mjs'
 import { cloudflareDatabaseAdapter } from './database-cloudflare.mjs'
 import { prepareDatabase } from './database.mjs'
-import { createBranchConfigs, deployBranchWorkers } from './branch-workers.mjs'
+import { createBranchConfigs, deployBranchWorkers, schemaDeliveryDefaults } from './branch-workers.mjs'
 import { branchPolicy, selectorForBranch } from './release-contract.mjs'
 import { deployRelease } from './release-coordinator.mjs'
 import { createInventoryStore } from './release-inventory.mjs'
@@ -62,7 +62,13 @@ export function selectWorkerSecrets(secrets, environment) {
     }
     workersByEnvironment[name] = workers
   }
-  return workersByEnvironment[environment]
+  const selected = workersByEnvironment[environment]
+  if (environment !== 'schema') return selected
+  // Bulk-installed secrets must not override the rendered delivery defaults.
+  return Object.fromEntries(Object.entries(selected).map(([component, values]) => [component,
+    Object.fromEntries(Object.entries(values).filter(([key]) =>
+      !Object.hasOwn(schemaDeliveryDefaults, key) && !key.startsWith('SUBSCRIBER_'))),
+  ]))
 }
 
 // The probe enters through the shared staging gateway, regardless of which
