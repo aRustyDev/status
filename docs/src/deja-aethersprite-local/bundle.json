@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "kind": "evaluation",
+  "application_id": "app-deja",
+  "environment": "local",
+  "inputs": [
+    "../deja-worker-tasks.md#t-write",
+    "../deja-worker-tasks.md#t-relay",
+    "https://github.com/aRustyDev/cHook0f/tree/70fa04dc4fa89b265cc37daec29bd7454325fb61/experiments/outbound-hosted"
+  ],
+  "artifacts": ["index.md", "run.jsonl"]
+}

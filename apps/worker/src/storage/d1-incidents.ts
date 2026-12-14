@@ -1,4 +1,5 @@
 import type { IncidentCreate, IncidentUpdate } from './contract'
+import { publicationEnvelope } from '../publication-relay'
 import { commitD1Mutation } from './d1-mutation'
 
 function links(db: D1Database, incidentId: string, componentIds: string[], token?: string): D1PreparedStatement[] {
@@ -8,6 +9,15 @@ function links(db: D1Database, incidentId: string, componentIds: string[], token
         AND NOT EXISTS (SELECT 1 FROM incident_components WHERE incident_id=? AND component_id=?)`)
       .bind(incidentId, componentId, incidentId, token, incidentId, componentId)
     : db.prepare('INSERT INTO incident_components (incident_id, component_id) VALUES (?, ?)').bind(incidentId, componentId))
+}
+
+function publicationOutbox(db: D1Database, applicationId: string, incidentId: string, revision: number, now: number, token?: string) {
+  const { eventId, wireBody } = publicationEnvelope(applicationId, incidentId, revision, now)
+  return db.prepare(`INSERT INTO incident_publication_outbox
+    (event_id, incident_id, revision, envelope_version, application_id, wire_body, created_at, next_attempt_at)
+    SELECT ?,?,?,1,?,?,?,? WHERE EXISTS
+      (SELECT 1 FROM incidents WHERE id=? AND version=? AND draft=0 AND mutation_key IS ?)`)
+    .bind(eventId, incidentId, revision, applicationId, wireBody, now, now, incidentId, revision, token ?? null)
 }
 
 export async function createIncident(db: D1Database, input: IncidentCreate) {
@@ -22,6 +32,9 @@ export async function createIncident(db: D1Database, input: IncidentCreate) {
   ]
   if (!input.draft) statements.push(db.prepare('INSERT INTO audit_events (id, actor_email, action, entity_type, entity_id, created_at, details) VALUES (?,?,?,?,?,?,?)')
     .bind(crypto.randomUUID(), input.actorEmail, 'publish', 'incident', input.id, Date.now(), JSON.stringify({ status: input.status, impact: input.impact })))
+  if (!input.draft && input.publicationApplicationId) {
+    statements.push(publicationOutbox(db, input.publicationApplicationId, input.id, 1, input.now))
+  }
   const guardSql = input.includeAlias
     ? "SELECT 1 FROM incidents i JOIN entity_aliases a ON a.entity_id=i.id AND a.entity_type='incident' WHERE i.id=?"
     : 'SELECT 1 FROM incidents WHERE id=?'
@@ -52,5 +65,8 @@ export async function updateIncident(db: D1Database, input: IncidentUpdate) {
   statements.push(db.prepare(`INSERT INTO audit_events (id,actor_email,action,entity_type,entity_id,created_at,details)
     SELECT ?,?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM incidents WHERE id=? AND mutation_key=?)`)
     .bind(crypto.randomUUID(), input.actorEmail, input.event, 'incident', input.id, Date.now(), JSON.stringify({ status: input.status, impact: input.impact }), input.id, token))
+  if (input.event === 'publish' && input.publicationApplicationId) {
+    statements.push(publicationOutbox(db, input.publicationApplicationId, input.id, input.version + 1, input.now, token))
+  }
   return commitD1Mutation(db, { statements, receipt: input.receipt, resultId: input.id, resultVersion: input.version + 1, status: 200, guardSql: 'SELECT 1 FROM incidents WHERE id=? AND mutation_key=?', guardValues: [input.id, token], requireFirstChange: true })
 }

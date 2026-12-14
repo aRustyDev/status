@@ -66,10 +66,10 @@ export type CheckHistory = { completed_at: number; status: string; http_status: 
 export type ComponentCheck = { endpoint_id: string; enabled: number; fingerprint: string | null }
 export type EntityAlias = { alias: number; entity_type: string; entity_id: string }
 export type IncidentState = { title: string; impact: string; status: string; draft: number; resolvedAt: number | null }
-export type IncidentCreate = { id: string; title: string; impact: string; status: string; draft: boolean; body: string; componentIds: string[]; now: number; actorEmail: string; receipt: ReceiptClaim | null; includeAlias: boolean }
+export type IncidentCreate = { id: string; title: string; impact: string; status: string; draft: boolean; body: string; componentIds: string[]; now: number; actorEmail: string; receipt: ReceiptClaim | null; includeAlias: boolean; publicationApplicationId?: string }
 export type IncidentUpdate = IncidentState & {
   id: string; version: number; now: number; actorEmail: string; receipt: ReceiptClaim | null
-  event: 'update' | 'publish' | 'timeline_update'; componentIds?: string[]; openingBody?: string; updateBody?: string
+  event: 'update' | 'publish' | 'timeline_update'; publicationApplicationId?: string; componentIds?: string[]; openingBody?: string; updateBody?: string
 }
 export type MaintenanceState = { name: string; description: string; startsAt: number; endsAt: number; cancelled: number }
 export type MaintenanceCreate = Omit<MaintenanceState, 'cancelled'> & { id: string; componentIds: string[]; now: number; actorEmail: string; receipt: ReceiptClaim | null }
