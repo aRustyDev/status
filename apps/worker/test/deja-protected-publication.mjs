@@ -168,19 +168,36 @@ try {
   })
   const operator = await request('/api/v1/auth/me', 200, { role: 'operator' })
   assert.equal(operator.role, 'operator')
-  await request('/', 401, { accept: 'text/html' })
   const boardHtml = await request('/', 200, { role: 'viewer', accept: 'text/html' })
   assert.equal(boardHtml, await readFile(join(assetDirectory('status'), 'index.html'), 'utf8'))
-  await request('/admin/', 403, { role: 'viewer', accept: 'text/html' })
   await request('/admin', 308, { role: 'operator', accept: 'text/html' })
   const adminHtml = await request('/admin/', 200, { role: 'operator', accept: 'text/html' })
   assert.equal(adminHtml, await readFile(join(assetDirectory('admin'), 'index.html'), 'utf8'))
   const adminModule = /<script[^>]+src="([^"]+)"/.exec(adminHtml)?.[1]
   assert.match(adminModule, /^\/admin\/assets\//)
-  await request(adminModule, 401)
-  await request(adminModule, 403, { role: 'viewer' })
-  await request(adminModule, 200, { role: 'operator' })
-  await request('/admin/assets/missing.js', 404, { role: 'operator' })
+  const statusModule = /<script[^>]+src="([^"]+)"/.exec(boardHtml)?.[1]
+  assert.match(statusModule, /^\/assets\//)
+  // Exercise the actual generated resources through Access, including cacheable
+  // asset paths. A fallback HTML response must never count as a served module.
+  for (const role of [undefined, 'viewer', 'operator', 'bootstrap']) {
+    const boardStatus = role ? 200 : 401
+    const adminStatus = !role ? 401 : role === 'viewer' ? 403 : 200
+    const page = await request('/', boardStatus, { role, accept: 'text/html' })
+    const panel = await request('/admin/', adminStatus, { role, accept: 'text/html' })
+    const script = await request(statusModule, boardStatus, { role })
+    const privileged = await request(adminModule, adminStatus, { role })
+    if (role) {
+      assert.equal(page, boardHtml)
+      assert.equal(script, await readFile(join(assetDirectory('status'), statusModule), 'utf8'))
+    }
+    if (adminStatus === 200) {
+      assert.equal(panel, adminHtml)
+      assert.equal(privileged, await readFile(join(assetDirectory('admin'), adminModule.slice('/admin'.length)), 'utf8'))
+    }
+    await request('/admin/assets/missing.js', adminStatus === 200 ? 404 : adminStatus, { role })
+    await request('/api/v1/admin/users', !role ? 401 : role === 'bootstrap' ? 200 : 403, { role })
+  }
+  log('access-matrix', { roles: 4, checksPerRole: 6 })
   await request('/api/no-such-route', 404, { role: 'operator' })
   await request(board, 401)
   assert.deepEqual(await request(board, 200, { role: 'viewer' }), [])
@@ -203,7 +220,9 @@ try {
   assert.deepEqual(draftState.row, { draft: 1, version: 1 })
   assert.deepEqual(await request(board, 200, { role: 'viewer' }), [])
   const raw = '{"version":1}'
-  await request(publish, 403, { role: 'viewer', raw })
+  await request(publish, 401, { raw, key: key(), actor: operator.id })
+  await request(publish, 403, { role: 'viewer', raw, key: key(), actor: operator.id })
+  assert.deepEqual(await state(), draftState)
   await request(publish, 403, { ...mutation, raw, key: key(), requestOrigin: 'https://other.example.test' })
   await request(publish, 409, { ...mutation, raw: '{"version":2}', key: key() })
   assert.deepEqual(await state(), draftState)
