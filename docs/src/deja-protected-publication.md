@@ -26,3 +26,18 @@ Use the existing [schema preview controller](branch-previews.md) for dedicated D
 3. The second operator repeats the bootstrap and rehearses revocation or rollback. Retire the owned schema preview through the controller, confirm that the selector can no longer serve it, and verify resource deletion against control-plane readback. If any prerequisite is missing, hold hosted acceptance and retain the local receipt.
 
 The local fixture uses synthetic Access assertions and a local workerd process. Hosted Access, release identity, second-operator recovery, and hosted resource retirement require separate evidence. The preview provisioning path uses pinned repository tools and documented self-service.
+
+## Rollback and observation handoff
+
+The local bootstrap pairs an injected audit rejection (500) with a successful retry (200). For each attempt the fixture checks one operations sample and one gateway sample with the same synthetic trace UUID. It checks the exact field set, bundle digests, status and finite nonnegative elapsed milliseconds. The service binding and trace header exist only in the test. Zero milliseconds is valid with the local clock. These samples cannot establish a hosted latency target.
+
+For a future isolated rehearsal, record each item below in the access-controlled run receipt. Omit bearer values, emails, request bodies, signed links and raw logs.
+
+| Phase | Required evidence |
+| --- | --- |
+| Before | Record authorization, scope, expiry, provisioner, independent rollback operator, verifier, selector, CI run and full commit. Match the dedicated database and release to controller inventory. Capture the prior release, grants and delivery-off settings. Stop on shared state, identity overlap between operators or ambiguous ownership. |
+| During | Match the preview selector and exact response commit. Record a sanitized trace ID, release versions, status, bounded timing samples and missing events at both boundaries. Correlate the committed audit and receipt with the replay. Use the synthetic failure only locally. Keep scheduling, outbound delivery and live transports off. |
+| Rollback | The independent operator repeats bootstrap against the scoped fixture, revokes the temporary grant or restores the approved prior release, and demonstrates denial with the prior grant and continued authorized reads. Record before and after versions and counts. Stop on drift, unexpected delivery or missing evidence. |
+| After | The teardown owner retires only the approved preview through the controller. A separate readback must show selector rejection, dedicated database and release retirement, revoked temporary access, no pending delivery and an unchanged baseline. Record receipt location, retention expiry and the owner of every residual item. |
+
+This checklist prepares a rehearsal. A single-operator run leaves the independent rollback gate open.

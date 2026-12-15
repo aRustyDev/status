@@ -58,13 +58,47 @@ const keySource = async request => {
 }
 const common = { modules: true, compatibilityDate: date }
 
+// Only Miniflare loads this wrapper. Hash the original bundles and collect
+// allowlisted fields across the actual gateway -> operations service binding.
+const samples = []
+function measured(component, script) {
+  const wrapper = `
+    import worker from './bundle.mjs'
+    export default {
+      ...worker,
+      async fetch(request, env, ctx) {
+        const id = request.headers.get('X-Fixture-Trace')
+        if (!id) return worker.fetch(request, env, ctx)
+        const start = performance.now()
+        const response = await worker.fetch(request, env, ctx)
+        await env.FIXTURE_SAMPLE.fetch('https://sample.invalid/', {
+          method: 'POST',
+          body: JSON.stringify({
+            id, component: '${component}', bundle: '${digests[component]}',
+            status: response.status, elapsedMs: performance.now() - start,
+          }),
+        })
+        return response
+      },
+    }`
+  return {
+    modules: [
+      { type: 'ESModule', path: 'instrumented.mjs', contents: wrapper },
+      { type: 'ESModule', path: 'bundle.mjs', contents: script },
+    ],
+  }
+}
+async function collect(request) {
+  samples.push(await request.json())
+  return new globalThis.Response(null, { status: 204 })
+}
 let transport
 const vaultKey = randomBytes(32).toString('hex')
 function start(environment = 'local') {
   const apiWorker = scope => {
     const withTransport = scope === 'operations' && transport
     return {
-      ...common, name: scope, script: api,
+      ...common, name: scope, ...(scope === 'operations' ? measured('api', api) : { script: api }),
       d1Databases: { DB: databaseId },
       bindings: {
         API_SCOPE: scope, ACCESS_TEAM_DOMAIN: new URL(issuer).hostname,
@@ -79,8 +113,9 @@ function start(environment = 'local') {
         }),
       },
       outboundService: keySource,
-      ...(withTransport && { serviceBindings: {
-        LOCAL_AETHERSPRITE: transport.producerBinding, LOCAL_ALERT: transport.alertBinding,
+      ...(scope === 'operations' && { serviceBindings: {
+        FIXTURE_SAMPLE: collect,
+        ...(withTransport && { LOCAL_AETHERSPRITE: transport.producerBinding, LOCAL_ALERT: transport.alertBinding }),
       } }),
     }
   }
@@ -91,10 +126,10 @@ function start(environment = 'local') {
   return new Miniflare(convertV4MiniflareOptions({
     host: '127.0.0.1', port: 0, resourcePersistencePath: join(fixture, 'v3'),
     workers: [{
-      ...common, name: 'gateway', script: gateway, outboundService: blockedEgress,
+      ...common, name: 'gateway', ...measured('gateway', gateway), outboundService: blockedEgress,
       bindings: { UI_MODE: 'bsp' },
       serviceBindings: {
-        API: 'operations', STATUS_API: 'status', MONITORING_API: 'monitoring',
+        FIXTURE_SAMPLE: collect, API: 'operations', STATUS_API: 'status', MONITORING_API: 'monitoring',
         ADMIN_UI: 'admin-ui', STATUS_UI: 'status-ui',
       },
     }, ...['operations', 'status', 'monitoring'].map(apiWorker), ...['admin', 'status'].map(uiWorker)],
@@ -102,8 +137,9 @@ function start(environment = 'local') {
 }
 
 let runtime
-async function request(path, expected, { role, raw, key, actor, requestOrigin = origin, accept, method } = {}) {
+async function request(path, expected, { role, raw, key, actor, requestOrigin = origin, accept, method, trace } = {}) {
   const headers = new globalThis.Headers()
+  if (trace) headers.set('X-Fixture-Trace', trace)
   if (role) headers.set('Cf-Access-Jwt-Assertion', tokens[role])
   if (accept) headers.set('Accept', accept)
   if (raw !== undefined) {
@@ -231,7 +267,21 @@ try {
   const publishKey = key()
   const publishRequest = { ...mutation, raw, key: publishKey }
   await db.prepare("CREATE TRIGGER fixture_reject_publish BEFORE INSERT ON audit_events WHEN NEW.action='publish' BEGIN SELECT RAISE(ABORT, 'synthetic audit failure'); END").run()
-  await request(publish, 500, publishRequest)
+  async function observePublish(expected) {
+    const trace = randomUUID()
+    assert.equal(samples.length, 0)
+    const response = await request(publish, expected, { ...publishRequest, trace })
+    assert.deepEqual(samples.map(row => row.component), ['api', 'gateway'])
+    for (const row of samples.splice(0)) {
+      assert.ok(Number.isFinite(row.elapsedMs) && row.elapsedMs >= 0)
+      assert.deepEqual(row, {
+        id: trace, component: row.component, bundle: digests[row.component], status: expected, elapsedMs: row.elapsedMs,
+      })
+      log('local-publication-span', row)
+    }
+    return response
+  }
+  await observePublish(500)
   assert.deepEqual(await state(), draftState)
   assert.deepEqual(await request(board, 200, { role: 'viewer' }), [])
   await db.prepare('DROP TRIGGER fixture_reject_publish').run()
@@ -242,7 +292,7 @@ try {
     await db.prepare('DROP TRIGGER fixture_reject_outbox').run()
     log('outbox-failure-rolls-back-publication')
   }
-  const result = await request(publish, 200, publishRequest)
+  const result = await observePublish(200)
   assert.deepEqual(result, { id: draft.id, version: 2 })
   assert.deepEqual(await request(publish, 200, publishRequest), result)
   await request(publish, 409, { ...publishRequest, raw: '{ "version":1 }' })
