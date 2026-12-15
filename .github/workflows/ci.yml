@@ -210,6 +210,12 @@ jobs:
           cd apps/board
           ../../node_modules/.bin/playwright test --config ../../playwright.worker-compatibility.config.ts
 
+      - name: Verify protected publication with local assets and D1
+        env:
+          DEJA_FIXTURE_TRANSPORT: ''
+          WRANGLER_SEND_METRICS: 'false'
+        run: node apps/worker/test/deja-protected-publication.mjs
+
       - name: Upload board test reports
         if: always()
         uses: actions/upload-artifact@v7
