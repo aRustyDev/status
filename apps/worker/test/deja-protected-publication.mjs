@@ -180,7 +180,7 @@ try {
   })
 
   runtime = start()
-  const db = await runtime.getD1Database('DB', 'operations')
+  let db = await runtime.getD1Database('DB', 'operations')
   const ledger = await db.prepare('SELECT name FROM d1_migrations ORDER BY name').all()
   assert.deepEqual(ledger.results.map(row => row.name), (await readdir(migrations)).filter(name => name.endsWith('.sql')).sort())
   log('fresh-bootstrap', {
@@ -275,10 +275,13 @@ try {
   const publishKey = key()
   const publishRequest = { ...mutation, raw, key: publishKey }
   await db.prepare("CREATE TRIGGER fixture_reject_publish BEFORE INSERT ON audit_events WHEN NEW.action='publish' BEGIN SELECT RAISE(ABORT, 'synthetic audit failure'); END").run()
-  async function observePublish(expected) {
+  const traceIds = new Set()
+  async function observePublish(expected, attempt = publishRequest) {
     const trace = randomUUID()
     assert.equal(samples.length, 0)
-    const response = await request(publish, expected, { ...publishRequest, trace })
+    assert(!traceIds.has(trace))
+    traceIds.add(trace)
+    const response = await request(publish, expected, { ...attempt, trace })
     assert.deepEqual(samples.map(row => row.component), ['api', 'gateway'])
     for (const row of samples.splice(0)) {
       assert.ok(Number.isFinite(row.elapsedMs) && row.elapsedMs >= 0)
@@ -290,10 +293,24 @@ try {
     return response
   }
   await observePublish(500)
-  await request(publish, 403, { ...publishRequest, role: 'recovery' })
+  await observePublish(403, { ...publishRequest, role: 'recovery' })
   assert.deepEqual(await request(board, 200, { role: 'recovery' }), [])
   assert.deepEqual(await state(), draftState)
   assert.deepEqual(await request(board, 200, { role: 'viewer' }), [])
+  if (!transport) {
+    // Exercise the failure boundary across a complete local runtime replacement.
+    // The injected fault must still be active until explicitly removed.
+    await runtime.dispose()
+    runtime = start()
+    db = await runtime.getD1Database('DB', 'operations')
+    assert.deepEqual(await state(), draftState)
+    await observePublish(500)
+    await observePublish(403, { ...publishRequest, role: 'recovery' })
+    assert.deepEqual(await state(), draftState)
+    assert.deepEqual(await request(board, 200, { role: 'viewer' }), [])
+    assert.deepEqual(await outbox(), [])
+    log('rollback-restart-under-fault', { visible: 0, outboundEvents: 0 })
+  }
   await db.prepare('DROP TRIGGER fixture_reject_publish').run()
   if (transport) {
     await db.prepare("CREATE TRIGGER fixture_reject_outbox BEFORE INSERT ON incident_publication_outbox BEGIN SELECT RAISE(ABORT, 'synthetic outbox failure'); END").run()
@@ -304,7 +321,7 @@ try {
   }
   const result = await observePublish(200)
   assert.deepEqual(result, { id: draft.id, version: 2 })
-  assert.deepEqual(await request(publish, 200, publishRequest), result)
+  assert.deepEqual(await observePublish(200), result)
   await request(publish, 409, { ...publishRequest, raw: '{ "version":1 }' })
   await request(publish + '?variant=1', 409, publishRequest)
   const expectedHash = createHash('sha256').update(['POST', publish, raw].join('\n')).digest('hex')
@@ -324,9 +341,9 @@ try {
   await runtime.dispose()
   runtime = start()
   assert.deepEqual(await request(board, 200, { role: 'viewer' }), published)
-  assert.deepEqual(await request(publish, 200, publishRequest), result)
-  await request(publish, 403, { ...publishRequest, role: 'recovery' })
-  await request(publish, 409, { role: 'recovery', actor: recovery.id, key: key(), raw })
+  assert.deepEqual(await observePublish(200), result)
+  await observePublish(403, { ...publishRequest, role: 'recovery' })
+  await observePublish(409, { role: 'recovery', actor: recovery.id, key: key(), raw })
   assert.deepEqual(await request(board, 200, { role: 'recovery' }), published)
   const restarted = await runtime.getD1Database('DB', 'operations')
   const counted = await restarted.prepare('SELECT count(*) AS count FROM mutation_receipts').first()
@@ -338,7 +355,8 @@ try {
   assert.deepEqual(afterRestart.results, committed.audit)
   if (!transport) {
     assert.deepEqual(await outbox(restarted), [])
-    log('isolated-recovery-operator', { borrowedReceipt: 403, staleWrite: 409, outboundEvents: 0 })
+    assert.equal(traceIds.size, 9)
+    log('isolated-recovery-operator', { borrowedReceipt: 403, staleWrite: 409, outboundEvents: 0, pairedTraces: traceIds.size })
   }
   log('restart-read-and-replay')
 
