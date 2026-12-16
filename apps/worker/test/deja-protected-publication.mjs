@@ -344,6 +344,15 @@ try {
     assert.equal(recovered.receipts.filter(entry => entry.result_version === 2).length, 1)
     assert.deepEqual(recovered.outbox, [])
     log('concurrent-retry-after-receipt-failure', { attempts: 2, publications: 1, outboundEvents: 0 })
+    // A competing replay with the same key but a different body must fail
+    // even while the valid replay is being served.
+    await Promise.all([
+      request(publish, 200, publishRequest),
+      request(publish, 409, { ...publishRequest, raw: '{ "version":1 }' }),
+      request(publish, 403, { ...publishRequest, role: 'recovery' }),
+    ])
+    assert.deepEqual(await state(), recovered)
+    log('concurrent-replay-key-conflict', { publications: 1, outboundEvents: 0 })
   }
   const result = await observePublish(200)
   assert.deepEqual(result, { id: draft.id, version: 2 })
@@ -366,8 +375,18 @@ try {
 
   await runtime.dispose()
   runtime = start()
+  db = await runtime.getD1Database('DB', 'operations')
   assert.deepEqual(await request(board, 200, { role: 'viewer' }), published)
   assert.deepEqual(await observePublish(200), result)
+  if (!transport) {
+    await Promise.all([
+      request(publish, 200, publishRequest),
+      request(publish, 409, { ...publishRequest, raw: '{ "version":1 }' }),
+      request(publish, 403, { ...publishRequest, role: 'recovery' }),
+    ])
+    assert.deepEqual(await outbox(), [])
+    log('concurrent-replay-after-restart', { publications: 1, outboundEvents: 0 })
+  }
   await observePublish(403, { ...publishRequest, role: 'recovery' })
   await observePublish(409, { role: 'recovery', actor: recovery.id, key: key(), raw })
   assert.deepEqual(await request(board, 200, { role: 'recovery' }), published)
