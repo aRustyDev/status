@@ -331,6 +331,19 @@ try {
       await db.prepare('DROP TRIGGER fixture_reject_receipt').run()
     }
     log('receipt-failure-rolls-back-publication', { visible: 0, outboundEvents: 0 })
+    // Two simultaneous retries use the same operation identity after the
+    // failed receipt write. Both must observe the single committed result.
+    const retries = await Promise.all([
+      request(publish, 200, publishRequest),
+      request(publish, 200, publishRequest),
+    ])
+    assert.deepEqual(retries[0], retries[1])
+    const recovered = await state()
+    assert.deepEqual(recovered.row, { draft: 0, version: 2 })
+    assert.equal(recovered.audit.filter(entry => entry.action === 'publish').length, 1)
+    assert.equal(recovered.receipts.filter(entry => entry.result_version === 2).length, 1)
+    assert.deepEqual(recovered.outbox, [])
+    log('concurrent-retry-after-receipt-failure', { attempts: 2, publications: 1, outboundEvents: 0 })
   }
   const result = await observePublish(200)
   assert.deepEqual(result, { id: draft.id, version: 2 })
