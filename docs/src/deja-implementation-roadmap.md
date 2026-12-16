@@ -67,3 +67,8 @@ Track each fixture, mock, credential, lease, variant and restore target by owner
 Logical authority remains embedded over shared D1 until [T-AUTHORITY](deja-worker-tasks.md#t-authority) inventories and fences every writer and administrative exception, replaces all non-authority runtime raw D1 bindings, including CAS and readers, and proves guarded single-writer commands and rollback. UI rollback alone never activates the fenced legacy writer. CAS is mock-only in Prototype and conditional thereafter; relay requires independent consumer acknowledgments; machine intake is distinct from heartbeat. These decisions and their stage-specific serving roles are detailed in the [coverage matrix](deja-worker-tasks.md#worker-and-stage-coverage).
 
 For selected integrations, [T-CONTRACT](deja-worker-tasks.md#t-contract) requires accepted producer and consumer owners, versions, scope, positive and negative, revocation and outage evidence: MaPi identity, Melange policy, Cygnus secrets, Aethersprite event receipts and Fulcrum flag assignment. Owners remain open; an unqualified integration stays disabled and independent Access remains available. See the [integration gates](deja-stage-reconciliation.md#feature-tracks-and-integration-gates) for contract-specific assumptions.
+
+<!-- OBS-v1 -->
+## Worker observability acceptance
+
+Require the Observed checkpoint for each working slice before refinement and at each stage exit. Schedule isolated hosted observation at first deployment and by Prototype exit for serving Workers. Keep pilot and release gates separate. See [Deja OBS-v1](deja-observability.md#task-observe).

@@ -44,3 +44,8 @@ The Access-based initial slice does not depend on these proposed platform contra
 | External recipients, targets and providers | Their copies and effects follow independently agreed custody and deletion policies. Neither D1 deletion nor local teardown proves remote disposal. |
 
 Provider location settings and replication do not by themselves establish end-to-end residency. Account settings, telemetry destinations, recipient jurisdictions and recovery copies remain to be qualified. Sources above were checked in the phase 5 analysis on 2026-12-09; account-specific behavior is unverified.
+
+<!-- OBS-v1 -->
+## Worker observability acceptance
+
+Carry opaque correlation across the listed boundaries. Inspect automatic capture, exports and retry links with synthetic markers. Treat diagnostic copies as restricted, with sampled records separate from durable audit. See [Deja OBS-v1](deja-observability.md#task-observe).

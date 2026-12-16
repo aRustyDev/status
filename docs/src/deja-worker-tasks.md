@@ -265,3 +265,8 @@ Each cell names the serving component or deferred state and links to the indepen
 **Production exit:** [T-RECOVER](#t-recover) and [T-RELEASE](#t-release), qualified enabled-flow [T-OBSERVE](#t-observe), have explicit receipts. [T-PARITY](#t-parity) is a separate decision and is not required for W-012 release. [T-RUNTIME](#t-runtime) and unselected external contracts are nonblocking investigations. Recovery copies and rollback assets may be retained and retired later under their approved policy.
 
 The original direct issue edges remain W-001 → W-002/W-003/W-004/W-005; W-002 → W-006; W-005 and W-006 → W-007/W-008; W-004 and W-006 → W-009; W-004 through W-009 → W-010; W-007/W-009/W-010 → W-011; W-010/W-011 → W-012; W-003/W-010 → W-013. Task dependencies add practical bootstrap and contract prerequisites without changing those historical edges. Fixture work may precede its full issue qualification; no task claims evidence from a caller or consumer that has not been built.
+
+<!-- OBS-v1 -->
+## Worker observability acceptance
+
+For each applicable task, add the matching role check after working behavior and before refinement. Include independent evidence of success, fault, recovery, signal safety and cleanup. A failed observation holds the affected path. See [Deja OBS-v1](deja-observability.md#task-observe).

@@ -41,3 +41,8 @@ These are release gates to demonstrate in an isolated environment, not claims th
 | Backup Worker / Workflow | Private health, permissions, configured database identity, export/list/verify and isolated restore drill pass; health alone is insufficient. | Disable backup creation, reconcile running Workflow, marker and audit; retain objects and use compatible previous Worker before re-enabling. |
 | Fallback Worker | Access denial, eligible failure, protected R2 snapshot, preview bypass and live recovery tests pass. | Disable fallback routing or restore compatible Worker; validate Access remains enforced and last-good snapshot is retained. |
 | Conditional authority | Caller grants, private bindings, conflict/receipt and projection tests, no remaining runtime raw D1 bindings, and drained administrative exceptions verified. | Stop command families and relay, drain claims, fence authority, reconcile receipts/outbox; restore only a compatible legacy writer and verify one active writer and correct audit. |
+
+<!-- OBS-v1 -->
+## Worker observability acceptance
+
+Each active role inherits the stage-specific signal contract and operation proof. Embedded work uses the serving host. Preserve explicitly disabled roles and document their activation gate. See [Deja OBS-v1](deja-observability.md#task-observe).
