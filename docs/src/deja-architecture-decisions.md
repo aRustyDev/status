@@ -82,3 +82,8 @@ The [November 23 UI and cutover plan](https://github.com/aRustyDev/status/blob/3
 ## D-12 — Release scope and independent parity
 
 **Status:** Proposed; release and parity decisions require separate owners. **Context:** historical W-012 and W-013 have different direct dependencies; Workers capability does not establish Node parity. **Alternatives:** block release on all parity, claim parity from release, or qualify release and decide remaining parity independently. **Recommendation:** W-012 follows W-010 and W-011 with compatible forward/back/forward rehearsal; W-013 follows W-003 and W-010 and records remaining scope and deferments independently. **Consequences:** a qualified Workers release can retain documented parity gaps. **Evidence and owners:** T-HOSTED, T-RECOVER and T-RELEASE receipts for production; separate T-PARITY decision when made. Product, release and parity owners open. **Prerequisites and shared constraints:** T-RELEASE follows T-HOSTED and T-RECOVER; T-PARITY separately follows T-DNS and T-HOSTED. D-01, D-08 and D-10 constrain applicable release evidence. Sources: [roadmap](deja-implementation-roadmap.md), [historical edges](deja-stage-backward.md).
+
+<!-- OBS-v1 -->
+## Worker observability acceptance
+
+OBS-v1 is the portfolio development requirement. Retain stronger service-specific restrictions. Any prohibited signal needs a reviewed alternative with an owner, test receipt and review trigger. Existing proposed sink and release decisions keep their status. See [Deja OBS-v1](deja-observability.md#dec-obs-v1).

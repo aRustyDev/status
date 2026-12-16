@@ -38,3 +38,8 @@ This is a proposed action inventory against design revision `3fdf5981e8a61777142
 Account tier, product availability, precise permissions, token lifetimes, quotas, operator and key custodians, retention settings, hosted recovery and deletion guarantees are unverified. Qualify each in a disposable environment with positive and negative checks and scoped evidence. D1 export permission naming, per-database isolation, Custom Domain authority, R2 lifecycle access and Flagship app-versus-flag scope are explicit gates. Backup integrity, state backend access, external provider credentials and recovery must have independently usable owners and procedures.
 
 Prefer documented self-service operations. If an essential guarantee requires provider-only enablement, recovery or deletion, narrow the supported envelope or defer that capability behind an owned decision; do not assume Cloudflare Support intervention. The Access-based initial slice remains usable without proposed MaPi, Melange, Cygnus, Aethersprite or Fulcrum integrations. Provider documentation cited here was checked in the phase 5 analysis on 2026-12-09; it does not verify the account's grants or configuration.
+
+<!-- OBS-v1 -->
+## Worker observability acceptance
+
+Inventory the deployer, scoped observer, independent reviewer and sink custodian. Test intended query access and foreign denial, record sampling and retention, then restore grants and verify disposal. See [Deja OBS-v1](deja-observability.md#task-observe).

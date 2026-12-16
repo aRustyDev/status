@@ -26,3 +26,8 @@ See the [canonical reconciliation](deja-stage-reconciliation.md) for shared depe
 | Production | Optional qualified helper; disable readiness and drain external stages before retirement. |
 
 Dependencies and retirement: qualify the relevant upstream bindings, authorization and scoped fixtures before enablement; stop and drain work, reconcile uncertain effects, revoke fixture grants and verify scoped readback before retiring temporary resources. Shared resources and approved recovery copies require their own owner and retention decision.
+
+<!-- OBS-v1 -->
+## Worker observability acceptance
+
+Keep native logs and traces disabled. Prove safety with restricted caller evidence and independent review of each substitute. No response bodies or provider details may enter diagnostics. See [Deja OBS-v1](deja-observability.md#sig-cas).
