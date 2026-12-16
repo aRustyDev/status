@@ -276,21 +276,43 @@ try {
   const publishRequest = { ...mutation, raw, key: publishKey }
   await db.prepare("CREATE TRIGGER fixture_reject_publish BEFORE INSERT ON audit_events WHEN NEW.action='publish' BEGIN SELECT RAISE(ABORT, 'synthetic audit failure'); END").run()
   const traceIds = new Set()
-  async function observePublish(expected, attempt = publishRequest) {
-    const trace = randomUUID()
+  async function observeBatch(attempts) {
     assert.equal(samples.length, 0)
-    assert(!traceIds.has(trace))
-    traceIds.add(trace)
-    const response = await request(publish, expected, { ...attempt, trace })
-    assert.deepEqual(samples.map(row => row.component), ['api', 'gateway'])
-    for (const row of samples.splice(0)) {
-      assert.ok(Number.isFinite(row.elapsedMs) && row.elapsedMs >= 0)
-      assert.deepEqual(row, {
-        id: trace, component: row.component, bundle: digests[row.component], status: expected, elapsedMs: row.elapsedMs,
-      })
-      log('local-publication-span', row)
+    const requests = attempts.map(([expected, attempt]) => {
+      const trace = randomUUID()
+      assert(!traceIds.has(trace))
+      traceIds.add(trace)
+      return { expected, trace, attempt }
+    })
+    const responses = await Promise.all(requests.map(({ expected, trace, attempt }) =>
+      request(publish, expected, { ...attempt, trace })))
+    // Spans from different calls can interleave. Validate the exact pair and
+    // field allowlist for each request before emitting any of its samples.
+    assert.equal(samples.length, requests.length * 2)
+    for (const { expected, trace } of requests) {
+      const pair = samples.filter(row => row.id === trace)
+      assert.deepEqual(pair.map(row => row.component), ['api', 'gateway'])
+      for (const row of pair) {
+        assert.ok(Number.isFinite(row.elapsedMs) && row.elapsedMs >= 0)
+        assert.deepEqual(row, {
+          id: trace, component: row.component, bundle: digests[row.component], status: expected, elapsedMs: row.elapsedMs,
+        })
+        log('local-publication-span', row)
+      }
     }
-    return response
+    samples.length = 0
+    return responses
+  }
+  async function observePublish(expected, attempt = publishRequest) {
+    return (await observeBatch([[expected, attempt]]))[0]
+  }
+  async function competingReplays() {
+    const [replayed] = await observeBatch([
+      [200, publishRequest],
+      [409, { ...publishRequest, raw: '{ "version":1 }' }],
+      [403, { ...publishRequest, role: 'recovery' }],
+    ])
+    assert.deepEqual(replayed, { id: draft.id, version: 2 })
   }
   await observePublish(500)
   await observePublish(403, { ...publishRequest, role: 'recovery' })
@@ -346,11 +368,7 @@ try {
     log('concurrent-retry-after-receipt-failure', { attempts: 2, publications: 1, outboundEvents: 0 })
     // A competing replay with the same key but a different body must fail
     // even while the valid replay is being served.
-    await Promise.all([
-      request(publish, 200, publishRequest),
-      request(publish, 409, { ...publishRequest, raw: '{ "version":1 }' }),
-      request(publish, 403, { ...publishRequest, role: 'recovery' }),
-    ])
+    await competingReplays()
     assert.deepEqual(await state(), recovered)
     log('concurrent-replay-key-conflict', { publications: 1, outboundEvents: 0 })
   }
@@ -379,11 +397,7 @@ try {
   assert.deepEqual(await request(board, 200, { role: 'viewer' }), published)
   assert.deepEqual(await observePublish(200), result)
   if (!transport) {
-    await Promise.all([
-      request(publish, 200, publishRequest),
-      request(publish, 409, { ...publishRequest, raw: '{ "version":1 }' }),
-      request(publish, 403, { ...publishRequest, role: 'recovery' }),
-    ])
+    await competingReplays()
     assert.deepEqual(await outbox(), [])
     log('concurrent-replay-after-restart', { publications: 1, outboundEvents: 0 })
   }
@@ -400,7 +414,7 @@ try {
   assert.deepEqual(afterRestart.results, committed.audit)
   if (!transport) {
     assert.deepEqual(await outbox(restarted), [])
-    assert.equal(traceIds.size, 10)
+    assert.equal(traceIds.size, 16)
     log('isolated-recovery-operator', { borrowedReceipt: 403, staleWrite: 409, outboundEvents: 0, pairedTraces: traceIds.size })
   }
   log('restart-read-and-replay')
