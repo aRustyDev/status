@@ -414,7 +414,17 @@ try {
   assert.deepEqual(afterRestart.results, committed.audit)
   if (!transport) {
     assert.deepEqual(await outbox(restarted), [])
-    assert.equal(traceIds.size, 16)
+    // Holding the original identity and exact receipt must not preserve
+    // publication access after the bootstrap administrator withdraws it.
+    await request('/api/v1/admin/users/' + operator.id, 200, {
+      role: 'bootstrap', method: 'PATCH', raw: JSON.stringify({ role: 'viewer', version: operator.version }),
+    })
+    assert.equal((await request('/api/v1/auth/me', 200, { role: 'operator' })).role, 'viewer')
+    await observePublish(403)
+    assert.deepEqual(await state(), committed)
+    assert.deepEqual(await request(board, 200, { role: 'operator' }), published)
+    log('publisher-demoted-after-restart', { replay: 403, publications: 1, outboundEvents: 0 })
+    assert.equal(traceIds.size, 17)
     log('isolated-recovery-operator', { borrowedReceipt: 403, staleWrite: 409, outboundEvents: 0, pairedTraces: traceIds.size })
   }
   log('restart-read-and-replay')
