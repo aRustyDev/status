@@ -319,6 +319,19 @@ try {
     await db.prepare('DROP TRIGGER fixture_reject_outbox').run()
     log('outbox-failure-rolls-back-publication')
   }
+  if (!transport) {
+    // Fail at the final receipt write, after the incident and audit changes.
+    await db.prepare("CREATE TRIGGER fixture_reject_receipt AFTER UPDATE OF result_version ON mutation_receipts WHEN OLD.status=0 AND NEW.status=200 AND NEW.result_version=2 BEGIN SELECT RAISE(ABORT, 'synthetic receipt failure'); END").run()
+    try {
+      await observePublish(500)
+      assert.deepEqual(await state(), draftState)
+      assert.deepEqual(await request(board, 200, { role: 'viewer' }), [])
+      assert.deepEqual(await outbox(), [])
+    } finally {
+      await db.prepare('DROP TRIGGER fixture_reject_receipt').run()
+    }
+    log('receipt-failure-rolls-back-publication', { visible: 0, outboundEvents: 0 })
+  }
   const result = await observePublish(200)
   assert.deepEqual(result, { id: draft.id, version: 2 })
   assert.deepEqual(await observePublish(200), result)
@@ -355,7 +368,7 @@ try {
   assert.deepEqual(afterRestart.results, committed.audit)
   if (!transport) {
     assert.deepEqual(await outbox(restarted), [])
-    assert.equal(traceIds.size, 9)
+    assert.equal(traceIds.size, 10)
     log('isolated-recovery-operator', { borrowedReceipt: 403, staleWrite: 409, outboundEvents: 0, pairedTraces: traceIds.size })
   }
   log('restart-read-and-replay')
