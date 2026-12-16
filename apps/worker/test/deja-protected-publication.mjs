@@ -424,7 +424,27 @@ try {
     assert.deepEqual(await state(), committed)
     assert.deepEqual(await request(board, 200, { role: 'operator' }), published)
     log('publisher-demoted-after-restart', { replay: 403, publications: 1, outboundEvents: 0 })
-    assert.equal(traceIds.size, 17)
+    // Permission loss must survive another cold start. Neither a changed
+    // request nor a fresh key should reveal an old receipt to a viewer.
+    await runtime.dispose()
+    runtime = start()
+    db = await runtime.getD1Database('DB', 'operations')
+    const demoted = await request('/api/v1/auth/me', 200, { role: 'operator' })
+    assert.equal(demoted.role, 'viewer')
+    await observeBatch([
+      [403, publishRequest],
+      [403, { ...publishRequest, raw: '{ "version":1 }' }],
+      [403, { ...publishRequest, key: key() }],
+    ])
+    assert.deepEqual(await state(), committed)
+    await request('/api/v1/admin/users/' + operator.id, 200, {
+      role: 'bootstrap', method: 'PATCH', raw: JSON.stringify({ role: 'operator', version: demoted.version }),
+    })
+    await competingReplays()
+    assert.deepEqual(await state(), committed)
+    assert.deepEqual(await request(board, 200, { role: 'viewer' }), published)
+    log('publisher-recovery-after-restart', { denied: 3, publications: 1, outboundEvents: 0 })
+    assert.equal(traceIds.size, 23)
     log('isolated-recovery-operator', { borrowedReceipt: 403, staleWrite: 409, outboundEvents: 0, pairedTraces: traceIds.size })
   }
   log('restart-read-and-replay')
