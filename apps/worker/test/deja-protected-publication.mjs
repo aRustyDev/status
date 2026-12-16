@@ -20,7 +20,7 @@ const issuer = 'https://deja-bootstrap.cloudflareaccess.com'
 const audience = 'deja-local-bootstrap'
 const board = '/api/v1/public/incidents'
 const admin = '/api/v1/admin/incidents'
-const names = ['bootstrap', 'operator', 'viewer']
+const names = ['bootstrap', 'operator', 'viewer', 'recovery']
 const keys = await generateKeyPair('RS256', { extractable: true })
 const jwk = { ...await exportJWK(keys.publicKey), kid: 'local', use: 'sig', alg: 'RS256' }
 const tokens = Object.fromEntries(await Promise.all(names.map(async role => [
@@ -204,6 +204,14 @@ try {
   })
   const operator = await request('/api/v1/auth/me', 200, { role: 'operator' })
   assert.equal(operator.role, 'operator')
+  // A second local principal can verify the failed write but cannot borrow
+  // the publisher's receipt. Neither principal has control-plane authority.
+  await request('/api/v1/admin/users/' + users.recovery.id, 200, {
+    role: 'bootstrap', method: 'PATCH', raw: JSON.stringify({ role: 'operator', version: users.recovery.version }),
+  })
+  const recovery = await request('/api/v1/auth/me', 200, { role: 'recovery' })
+  assert.equal(recovery.role, 'operator')
+  assert.notEqual(recovery.id, operator.id)
   const boardHtml = await request('/', 200, { role: 'viewer', accept: 'text/html' })
   assert.equal(boardHtml, await readFile(join(assetDirectory('status'), 'index.html'), 'utf8'))
   await request('/admin', 308, { role: 'operator', accept: 'text/html' })
@@ -282,6 +290,8 @@ try {
     return response
   }
   await observePublish(500)
+  await request(publish, 403, { ...publishRequest, role: 'recovery' })
+  assert.deepEqual(await request(board, 200, { role: 'recovery' }), [])
   assert.deepEqual(await state(), draftState)
   assert.deepEqual(await request(board, 200, { role: 'viewer' }), [])
   await db.prepare('DROP TRIGGER fixture_reject_publish').run()
@@ -315,10 +325,21 @@ try {
   runtime = start()
   assert.deepEqual(await request(board, 200, { role: 'viewer' }), published)
   assert.deepEqual(await request(publish, 200, publishRequest), result)
+  await request(publish, 403, { ...publishRequest, role: 'recovery' })
+  await request(publish, 409, { role: 'recovery', actor: recovery.id, key: key(), raw })
+  assert.deepEqual(await request(board, 200, { role: 'recovery' }), published)
   const restarted = await runtime.getD1Database('DB', 'operations')
   const counted = await restarted.prepare('SELECT count(*) AS count FROM mutation_receipts').first()
   assert.equal(counted.count, 2)
   assert.deepEqual(await outbox(restarted), committed.outbox)
+  const afterRestart = await restarted.prepare(
+    'SELECT action, actor_email FROM audit_events WHERE entity_id=? ORDER BY rowid'
+  ).bind(draft.id).all()
+  assert.deepEqual(afterRestart.results, committed.audit)
+  if (!transport) {
+    assert.deepEqual(await outbox(restarted), [])
+    log('isolated-recovery-operator', { borrowedReceipt: 403, staleWrite: 409, outboundEvents: 0 })
+  }
   log('restart-read-and-replay')
 
   if (transport) {
