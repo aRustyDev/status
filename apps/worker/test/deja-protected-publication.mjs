@@ -444,7 +444,29 @@ try {
     assert.deepEqual(await state(), committed)
     assert.deepEqual(await request(board, 200, { role: 'viewer' }), published)
     log('publisher-recovery-after-restart', { denied: 3, publications: 1, outboundEvents: 0 })
-    assert.equal(traceIds.size, 23)
+    // Retire the synthetic rollback grant and reject a stale regrant.
+    // The publisher must still be able to replay its original receipt.
+    const recoveryPath = '/api/v1/admin/users/' + recovery.id
+    await request(recoveryPath, 200, {
+      role: 'bootstrap', method: 'PATCH', raw: JSON.stringify({ role: 'viewer', version: recovery.version }),
+    })
+    await request(recoveryPath, 409, {
+      role: 'bootstrap', method: 'PATCH', raw: JSON.stringify({ role: 'operator', version: recovery.version }),
+    })
+    await runtime.dispose()
+    runtime = start()
+    db = await runtime.getD1Database('DB', 'operations')
+    assert.equal((await request('/api/v1/auth/me', 200, { role: 'recovery' })).role, 'viewer')
+    const [original] = await observeBatch([
+      [200, publishRequest],
+      [403, { ...publishRequest, role: 'recovery' }],
+      [403, { role: 'recovery', actor: recovery.id, key: key(), raw }],
+    ])
+    assert.deepEqual(original, result)
+    assert.deepEqual(await request(board, 200, { role: 'recovery' }), published)
+    assert.deepEqual(await state(), committed)
+    log('recovery-grant-retired-after-restart', { staleRegrant: 409, denied: 2, publications: 1, outboundEvents: 0 })
+    assert.equal(traceIds.size, 26)
     log('isolated-recovery-operator', { borrowedReceipt: 403, staleWrite: 409, outboundEvents: 0, pairedTraces: traceIds.size })
   }
   log('restart-read-and-replay')
