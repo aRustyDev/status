@@ -447,16 +447,37 @@ try {
     // Retire the synthetic rollback grant and reject a stale regrant.
     // The publisher must still be able to replay its original receipt.
     const recoveryPath = '/api/v1/admin/users/' + recovery.id
-    await request(recoveryPath, 200, {
-      role: 'bootstrap', method: 'PATCH', raw: JSON.stringify({ role: 'viewer', version: recovery.version }),
-    })
+    const retire = { role: 'bootstrap', method: 'PATCH', raw: JSON.stringify({ role: 'viewer', version: recovery.version }) }
+    const recoveryAudit = async () => (await db.prepare(
+      "SELECT action, actor_email, details FROM audit_events WHERE entity_type='user' AND entity_id=? ORDER BY rowid"
+    ).bind(recovery.id).all()).results.map(entry => [entry.action, entry.actor_email, JSON.parse(entry.details)])
+    const grantEvent = ['update', 'bootstrap@example.test', { role: 'operator' }]
+    assert.deepEqual(await recoveryAudit(), [grantEvent])
+    // A failed audit insert must leave the role and version intact, so the
+    // bootstrap administrator can safely retry the original retirement.
+    await db.prepare("CREATE TRIGGER fixture_reject_retirement BEFORE INSERT ON audit_events WHEN NEW.entity_type='user' BEGIN SELECT RAISE(ABORT, 'synthetic retirement audit failure'); END").run()
+    try {
+      await request(recoveryPath, 500, retire)
+      const unchanged = await request('/api/v1/auth/me', 200, { role: 'recovery' })
+      assert.equal(unchanged.role, 'operator')
+      assert.equal(unchanged.version, recovery.version)
+      assert.deepEqual(await recoveryAudit(), [grantEvent])
+      assert.deepEqual(await state(), committed)
+    } finally {
+      await db.prepare('DROP TRIGGER fixture_reject_retirement').run()
+    }
+    await request(recoveryPath, 200, retire)
     await request(recoveryPath, 409, {
       role: 'bootstrap', method: 'PATCH', raw: JSON.stringify({ role: 'operator', version: recovery.version }),
     })
     await runtime.dispose()
     runtime = start()
     db = await runtime.getD1Database('DB', 'operations')
-    assert.equal((await request('/api/v1/auth/me', 200, { role: 'recovery' })).role, 'viewer')
+    const retired = await request('/api/v1/auth/me', 200, { role: 'recovery' })
+    assert.equal(retired.role, 'viewer')
+    assert.equal(retired.version, recovery.version + 1)
+    assert.deepEqual(await recoveryAudit(), [grantEvent, ['update', 'bootstrap@example.test', { role: 'viewer' }]])
+    log('recovery-retirement-audit-rollback', { failed: 500, committedRetirements: 1, outboundEvents: 0 })
     const [original] = await observeBatch([
       [200, publishRequest],
       [403, { ...publishRequest, role: 'recovery' }],
