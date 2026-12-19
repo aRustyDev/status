@@ -466,7 +466,19 @@ try {
     } finally {
       await db.prepare('DROP TRIGGER fixture_reject_retirement').run()
     }
+    // Lose the bootstrap process before retry. A failed retirement must
+    // survive a restart without granting the operator self-administration.
+    await runtime.dispose()
+    runtime = start()
+    db = await runtime.getD1Database('DB', 'operations')
+    const beforeRetry = await request('/api/v1/auth/me', 200, { role: 'recovery' })
+    assert.equal(beforeRetry.role, 'operator')
+    assert.equal(beforeRetry.version, recovery.version)
+    await request(recoveryPath, 403, { ...retire, role: 'recovery' })
+    assert.deepEqual(await recoveryAudit(), [grantEvent])
+    assert.deepEqual(await state(), committed)
     await request(recoveryPath, 200, retire)
+    await request(recoveryPath, 409, retire)
     await request(recoveryPath, 409, {
       role: 'bootstrap', method: 'PATCH', raw: JSON.stringify({ role: 'operator', version: recovery.version }),
     })
@@ -477,7 +489,9 @@ try {
     assert.equal(retired.role, 'viewer')
     assert.equal(retired.version, recovery.version + 1)
     assert.deepEqual(await recoveryAudit(), [grantEvent, ['update', 'bootstrap@example.test', { role: 'viewer' }]])
-    log('recovery-retirement-audit-rollback', { failed: 500, committedRetirements: 1, outboundEvents: 0 })
+    log('recovery-retirement-audit-rollback', {
+      failed: 500, selfRetirement: 403, staleRetry: 409, committedRetirements: 1, outboundEvents: 0,
+    })
     const [original] = await observeBatch([
       [200, publishRequest],
       [403, { ...publishRequest, role: 'recovery' }],
