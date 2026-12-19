@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
-import gateway from '../index.ts'
+import gatewayModule from '../index.ts'
+
+const gateway = 'default' in gatewayModule ? gatewayModule.default as typeof gatewayModule : gatewayModule
 
 const events: string[] = []
 const original = console.log
