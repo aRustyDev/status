@@ -984,8 +984,7 @@ export async function scheduledFallback(env: Env): Promise<void> {
   }
 }
 
-export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+async function handleRequest(request: Request, env: Env): Promise<Response> {
     let receipt: ReceiptContext | null = null
     try {
       const url = new URL(request.url)
@@ -1057,8 +1056,26 @@ export default {
       if (error instanceof Error && error.message.includes('Gatus-managed component is read-only')) return json({error:'Gatus-managed component is read-only'},403)
       if (error instanceof Error && error.message.includes('notification channel monitor limit reached')) return json({error:'A channel can be assigned to at most 20 monitors. Remove an assignment before adding another.'},409)
       if (error instanceof Error && (error.message.includes('maximum enabled checks reached') || error.message.includes('UNIQUE constraint failed: http_checks.component_id'))) return json({error:'Check limit reached or component already has a check'},409)
-      console.error(JSON.stringify({event:'request_error',message:error instanceof Error ? error.message : 'Unknown error'}))
+      console.error(JSON.stringify({event:'request_error',outcome:'error'}))
       return json({error:'Internal server error'},500)
     }
+}
+
+export default {
+  async fetch(request: Request, env: Env): Promise<Response> {
+    const path = new URL(request.url).pathname
+    const operation = request.method === 'GET' && (path === '/api/v1/public/status' || path === '/api/v1/bsp/public/status')
+      ? 'status_read'
+      : request.method === 'POST' && /^\/api\/v1\/(?:bsp\/)?admin\/incidents\/[^/]+\/publish$/.test(path)
+        ? 'incident_publish' : null
+    if (!operation) return handleRequest(request, env)
+    const started = Date.now()
+    const response = await handleRequest(request, env)
+    const outcome = response.status >= 500 ? 'error' : response.status === 409 ? 'conflict' :
+      response.status === 401 || response.status === 403 ? 'denied' : response.status >= 400 ? 'client_error' : 'success'
+    try {
+      console.log(JSON.stringify({ event: 'operation_request', operation, outcome, duration_ms: Math.max(0, Date.now() - started) }))
+    } catch { /* Observation must not affect the operation. */ }
+    return response
   },
 }

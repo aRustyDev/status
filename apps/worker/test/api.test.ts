@@ -929,6 +929,31 @@ test('admin deep links serve the root SPA without redirecting', async () => {
   }
 })
 
+test('unexpected asset errors omit private values from application logs and recover', async () => {
+  const previousFetch = env.ASSETS.fetch
+  const previousError = console.error
+  const messages: string[] = []
+  console.error = (...args: unknown[]) => { messages.push(args.map(String).join(' ')) }
+  env.ASSETS.fetch = async () => { throw new Error('synthetic-private-path-and-token') }
+  const req = () => new Request('https://status.example/admin/incidents', {
+    headers: { 'Cf-Access-Jwt-Assertion': adminToken, Accept: 'text/html' },
+  })
+  try {
+    const failed = await worker.fetch(req(), env as never)
+    assert.equal(failed.status, 500)
+    assert.deepEqual(await failed.json(), { error: 'Internal server error' })
+    assert.deepEqual(messages.map(message => JSON.parse(message)), [{event: 'request_error', outcome: 'error'}])
+    assert.ok(!messages.join(' ').includes('synthetic-private-path-and-token'))
+    env.ASSETS.fetch = async () => new Response('recovered')
+    const recovered = await worker.fetch(req(), env as never)
+    assert.equal(recovered.status, 200)
+    assert.equal(await recovered.text(), 'recovered')
+  } finally {
+    env.ASSETS.fetch = previousFetch
+    console.error = previousError
+  }
+})
+
 test('BSP contract keeps aliases, visibility and versioned uptime across the legacy API', async () => {
   const created = await request('/api/v1/admin/components', operatorToken, 'POST', { name: 'BSP fixture', manualStatus: 'operational' })
   assert.equal(created.response.status, 201)
@@ -2162,4 +2187,74 @@ test('delivery history requires Access and administrator permissions even when d
   assert.equal((await request(`${path}/missing/retry`, adminToken, 'POST', {}, 'https://other.example')).response.status, 403)
   const capability = await request('/api/v1/bsp/capabilities', adminToken)
   assert.ok((capability.body as unknown as {supportedRoutes:string[]}).supportedRoutes.includes('/admin/delivery-history'))
+})
+
+test('status and publication telemetry records bounded outcomes across denial, failure and recovery', async () => {
+  const draft = await request('/api/v1/admin/incidents', operatorToken, 'POST', { title: 'private-sentinel', impact: 'minor', body: 'private-sentinel', componentIds: [] })
+  assert.equal(draft.response.status, 201)
+  const incidentId = draft.body.id as string
+  const path = `/api/v1/admin/incidents/${incidentId}/publish`
+  const events: string[] = []
+  const originalLog = console.log
+  const originalDb = env.DB
+  console.log = (...args: unknown[]) => { events.push(args.map(String).join(' ')) }
+  try {
+    const before = await request('/api/v1/public/status?sentinel=private-sentinel', viewerToken)
+    assert.equal(before.response.status, 200)
+    assert.ok(!before.body.activeIncidents.some(item => item.id === incidentId))
+    assert.equal((await request(path, viewerToken, 'POST', { version: 1 })).response.status, 403)
+    assert.equal((await request(path, operatorToken, 'POST', { version: 1 })).response.status, 200)
+    assert.equal((await request(path, operatorToken, 'POST', { version: 1 })).response.status, 409)
+    env.DB = { prepare() { throw new Error('private-sentinel') }, async batch() { throw new Error('private-sentinel') } }
+    assert.equal((await request('/api/v1/public/status', viewerToken)).response.status, 500)
+    env.DB = originalDb
+    const recovered = await request('/api/v1/public/status', viewerToken)
+    assert.equal(recovered.response.status, 200)
+    assert.ok(recovered.body.activeIncidents.some(item => item.id === incidentId))
+    const parsed = events.map(event => JSON.parse(event))
+    assert.deepEqual(parsed.map(({ operation, outcome }) => [operation, outcome]), [
+      ['status_read', 'success'], ['incident_publish', 'denied'], ['incident_publish', 'success'],
+      ['incident_publish', 'conflict'], ['status_read', 'error'], ['status_read', 'success'],
+    ])
+    for (const event of parsed) {
+      assert.deepEqual(Object.keys(event).sort(), ['duration_ms', 'event', 'operation', 'outcome'])
+      assert.equal(event.event, 'operation_request')
+      assert.equal(typeof event.duration_ms, 'number')
+      assert.ok(event.duration_ms >= 0)
+    }
+    assert.doesNotMatch(events.join('\n'), /private-sentinel|viewer@example\.com|Bearer/)
+    console.log = () => { throw new Error('sink unavailable') }
+    assert.equal((await request('/api/v1/public/status', viewerToken)).response.status, 200)
+  } finally {
+    env.DB = originalDb
+    console.log = originalLog
+  }
+})
+
+
+test('BSP incident publication emits exactly one bounded event per request', async () => {
+  const draft = await request('/api/v1/bsp/admin/incidents', operatorToken, 'POST', { title: 'private-sentinel', impact: 'minor', status: 'investigating', body: 'private-sentinel', monitorIds: [], draft: true })
+  assert.equal(draft.response.status, 201)
+  const path = `/api/v1/bsp/admin/incidents/${draft.body.id}/publish`
+  const events: string[] = []
+  const originalLog = console.log
+  console.log = (...args: unknown[]) => { events.push(args.map(String).join(' ')) }
+  try {
+    assert.equal((await request(path, viewerToken, 'POST', { version: 1 })).response.status, 403)
+    assert.equal((await request(path, operatorToken, 'POST', { version: 1 })).response.status, 200)
+    assert.equal((await request(path, operatorToken, 'POST', { version: 1 })).response.status, 409)
+    const parsed = events.map(event => JSON.parse(event))
+    assert.deepEqual(parsed.map(({ operation, outcome }) => [operation, outcome]), [
+      ['incident_publish', 'denied'], ['incident_publish', 'success'], ['incident_publish', 'conflict'],
+    ])
+    for (const event of parsed) {
+      assert.deepEqual(Object.keys(event).sort(), ['duration_ms', 'event', 'operation', 'outcome'])
+      assert.equal(event.event, 'operation_request')
+      assert.equal(typeof event.duration_ms, 'number')
+      assert.ok(event.duration_ms >= 0)
+    }
+    assert.doesNotMatch(events.join('\n'), /private-sentinel|viewer@example\.com|Bearer/)
+  } finally {
+    console.log = originalLog
+  }
 })
