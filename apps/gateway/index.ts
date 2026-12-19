@@ -110,6 +110,20 @@ export default {
     headers.delete('CF-Access-Client-Id')
     headers.delete('CF-Access-Client-Secret')
     headers.delete('X-Status-Identity-Method')
-    return uncached(await route(new Request(request, { headers }), env))
+    const path = new URL(request.url).pathname
+    const target = path.startsWith('/api/') ? apiScope(path) :
+      path === '/admin' || path.startsWith('/admin/') ? 'admin' : 'reader'
+    const started = Date.now()
+    const observe = (outcome: string) => {
+      try { console.log(JSON.stringify({ event: 'gateway_request', target, outcome, duration_ms: Math.max(0, Date.now() - started) })) } catch { /* Observation must not affect routing. */ }
+    }
+    try {
+      const response = await route(new Request(request, { headers }), env)
+      observe(response.status >= 500 ? 'error' : response.status === 401 || response.status === 403 ? 'denied' : response.status >= 400 ? 'client_error' : 'success')
+      return uncached(response)
+    } catch (error) {
+      observe('error')
+      throw error
+    }
   },
 }
