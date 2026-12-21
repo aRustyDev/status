@@ -514,6 +514,19 @@ try {
     assert.equal(afterStaleRace.version, retired.version)
     assert.deepEqual(await recoveryAudit(), [grantEvent, ['update', 'bootstrap@example.test', { role: 'viewer' }]])
     assert.deepEqual(await state(), committed)
+    // A current version must not let either operator restore rollback access.
+    // Check both denials before accepting the original publication receipt.
+    const currentRegrant = { method: 'PATCH', raw: JSON.stringify({ role: 'operator', version: retired.version }) }
+    await Promise.all([
+      request(recoveryPath, 403, { ...currentRegrant, role: 'operator' }),
+      request(recoveryPath, 403, { ...currentRegrant, role: 'recovery' }),
+    ])
+    const afterDeniedRegrant = await request('/api/v1/auth/me', 200, { role: 'recovery' })
+    assert.equal(afterDeniedRegrant.role, 'viewer')
+    assert.equal(afterDeniedRegrant.version, retired.version)
+    assert.deepEqual(await recoveryAudit(), [grantEvent, ['update', 'bootstrap@example.test', { role: 'viewer' }]])
+    assert.deepEqual(await state(), committed)
+    log('recovery-current-version-regrant-denied', { publisher: 403, retired: 403, outboundEvents: 0 })
     log('recovery-stale-intents-after-restart', { retire: 409, regrant: 409, outboundEvents: 0 })
     log('recovery-retirement-audit-rollback', {
       failed: 500, selfRetirement: 403, concurrentRetries: retries, staleRetry: 409, committedRetirements: 1, outboundEvents: 0,
