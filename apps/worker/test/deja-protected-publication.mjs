@@ -501,6 +501,20 @@ try {
     assert.equal(retired.role, 'viewer')
     assert.equal(retired.version, recovery.version + 1)
     assert.deepEqual(await recoveryAudit(), [grantEvent, ['update', 'bootstrap@example.test', { role: 'viewer' }]])
+    // Replay both stale intents after the process that committed retirement
+    // is gone. The persisted version must fence both directions of the change.
+    await Promise.all([
+      request(recoveryPath, 409, retire),
+      request(recoveryPath, 409, {
+        role: 'bootstrap', method: 'PATCH', raw: JSON.stringify({ role: 'operator', version: recovery.version }),
+      }),
+    ])
+    const afterStaleRace = await request('/api/v1/auth/me', 200, { role: 'recovery' })
+    assert.equal(afterStaleRace.role, 'viewer')
+    assert.equal(afterStaleRace.version, retired.version)
+    assert.deepEqual(await recoveryAudit(), [grantEvent, ['update', 'bootstrap@example.test', { role: 'viewer' }]])
+    assert.deepEqual(await state(), committed)
+    log('recovery-stale-intents-after-restart', { retire: 409, regrant: 409, outboundEvents: 0 })
     log('recovery-retirement-audit-rollback', {
       failed: 500, selfRetirement: 403, concurrentRetries: retries, staleRetry: 409, committedRetirements: 1, outboundEvents: 0,
     })
