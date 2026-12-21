@@ -154,8 +154,14 @@ async function request(path, expected, { role, raw, key, actor, requestOrigin = 
     headers, body: raw, method: method ?? (raw === undefined ? 'GET' : 'POST'), redirect: 'manual',
   })
   const body = await response.text()
-  assert.equal(response.status, expected, path + ' ' + body.slice(0, 300))
   assert.equal(response.headers.get('Cache-Control'), 'no-store')
+  // Concurrent callers cannot predict which one wins. Check the complete
+  // status set at the call site without printing user IDs or response bodies.
+  if (Array.isArray(expected)) {
+    assert.ok(expected.includes(response.status), 'unexpected concurrent mutation status '+response.status)
+    return response.status
+  }
+  assert.equal(response.status, expected, 'unexpected local fixture response')
   return response.headers.get('Content-Type')?.includes('application/json') ? JSON.parse(body) : body
 }
 const log = (check, details = {}) => print(JSON.stringify({ check, ...details }))
@@ -477,7 +483,13 @@ try {
     await request(recoveryPath, 403, { ...retire, role: 'recovery' })
     assert.deepEqual(await recoveryAudit(), [grantEvent])
     assert.deepEqual(await state(), committed)
-    await request(recoveryPath, 200, retire)
+    // Two bootstrap requests retry the same version after the failed audit.
+    // Exactly one version increment and one retirement audit must survive.
+    const retries = await Promise.all([
+      request(recoveryPath, [200, 409], retire),
+      request(recoveryPath, [200, 409], retire),
+    ])
+    assert.deepEqual(retries.sort((a, b) => a - b), [200, 409])
     await request(recoveryPath, 409, retire)
     await request(recoveryPath, 409, {
       role: 'bootstrap', method: 'PATCH', raw: JSON.stringify({ role: 'operator', version: recovery.version }),
@@ -490,7 +502,7 @@ try {
     assert.equal(retired.version, recovery.version + 1)
     assert.deepEqual(await recoveryAudit(), [grantEvent, ['update', 'bootstrap@example.test', { role: 'viewer' }]])
     log('recovery-retirement-audit-rollback', {
-      failed: 500, selfRetirement: 403, staleRetry: 409, committedRetirements: 1, outboundEvents: 0,
+      failed: 500, selfRetirement: 403, concurrentRetries: retries, staleRetry: 409, committedRetirements: 1, outboundEvents: 0,
     })
     const [original] = await observeBatch([
       [200, publishRequest],
