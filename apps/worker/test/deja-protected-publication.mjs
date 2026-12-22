@@ -538,8 +538,10 @@ try {
       // A cold read alone could hide stale authorization in the live process.
       // Exercise both receipt lookup and a fresh mutation before restarting.
       await assertStillRetired()
-      await request(publish, 403, { ...publishRequest, role: 'recovery' })
-      await request(publish, 403, { role: 'recovery', actor: recovery.id, key: key(), raw })
+      await observeBatch([
+        [403, { ...publishRequest, role: 'recovery' }],
+        [403, { role: 'recovery', actor: recovery.id, key: key(), raw }],
+      ])
       await assertStillRetired()
       log('recovery-regrant-denied-before-restart', { denied: 2, publications: 1, outboundEvents: 0 })
     } finally {
@@ -561,6 +563,16 @@ try {
     assert.equal(restored.role, 'operator')
     await request(recoveryPath, 409, retire)
     await request(recoveryPath, 200, { ...retire, raw: JSON.stringify({ role: 'viewer', version: restored.version }) })
+    // Reuse exactly the same failed intent on both sides of the cold restart.
+    // A stale cache must not admit it or insert an idempotency receipt.
+    const retiredIntent = { role: 'recovery', actor: recovery.id, key: key(), raw }
+    const [liveReplay] = await observeBatch([
+      [200, publishRequest],
+      [403, { ...publishRequest, role: 'recovery' }],
+      [403, retiredIntent],
+    ])
+    assert.deepEqual(liveReplay, result)
+    assert.deepEqual(await state(), committed)
     await runtime.dispose()
     runtime = start()
     db = await runtime.getD1Database('DB', 'operations')
@@ -579,13 +591,13 @@ try {
     const [original] = await observeBatch([
       [200, publishRequest],
       [403, { ...publishRequest, role: 'recovery' }],
-      [403, { role: 'recovery', actor: recovery.id, key: key(), raw }],
+      [403, retiredIntent],
     ])
     assert.deepEqual(original, result)
     assert.deepEqual(await request(board, 200, { role: 'recovery' }), published)
     assert.deepEqual(await state(), committed)
     log('recovery-grant-retired-after-restart', { staleRegrant: 409, denied: 2, publications: 1, outboundEvents: 0 })
-    assert.equal(traceIds.size, 26)
+    assert.equal(traceIds.size, 31)
     log('isolated-recovery-operator', { borrowedReceipt: 403, staleWrite: 409, outboundEvents: 0, pairedTraces: traceIds.size })
   }
   log('restart-read-and-replay')
