@@ -98,7 +98,7 @@ function start(environment = 'local') {
   const apiWorker = scope => {
     const withTransport = scope === 'operations' && transport
     return {
-      ...common, name: scope, ...(scope === 'operations' ? measured('api', api) : { script: api }),
+      ...common, name: scope, ...(scope === 'monitoring' ? { script: api } : measured('api', api)),
       d1Databases: { DB: databaseId },
       bindings: {
         API_SCOPE: scope, ACCESS_TEAM_DOMAIN: new URL(issuer).hostname,
@@ -113,7 +113,7 @@ function start(environment = 'local') {
         }),
       },
       outboundService: keySource,
-      ...(scope === 'operations' && { serviceBindings: {
+      ...(scope !== 'monitoring' && { serviceBindings: {
         FIXTURE_SAMPLE: collect,
         ...(withTransport && { LOCAL_AETHERSPRITE: transport.producerBinding, LOCAL_ALERT: transport.alertBinding }),
       } }),
@@ -393,14 +393,34 @@ try {
   ])
   assert.deepEqual(committed.receipts, [{ status: 201, result_version: 1 }, { status: 200, result_version: 2 }])
   assert.equal(committed.receiptCount, 2)
-  const published = await request(board, 200, { role: 'viewer' })
+  // Read across the actual status binding with no publication credentials.
+  // Separate denied, recovered and restarted reads from mutation samples.
+  async function observeBoard(role) {
+    assert.equal(samples.length, 0)
+    const trace = randomUUID()
+    const status = role ? 200 : 401
+    const result = await request(board, status, { role, trace })
+    const pair = samples.splice(0)
+    assert.deepEqual(pair.map(row => row.component), ['api', 'gateway'])
+    for (const row of pair) {
+      assert.ok(Number.isFinite(row.elapsedMs) && row.elapsedMs >= 0)
+      assert.deepEqual(row, {
+        id: trace, component: row.component, bundle: digests[row.component], status, elapsedMs: row.elapsedMs,
+      })
+      log('local-projection-span', row)
+    }
+    return result
+  }
+  const published = await observeBoard('viewer')
+  await observeBoard(undefined)
+  assert.deepEqual(await observeBoard('viewer'), published)
   assert.deepEqual(published.map(({ id, title }) => ({ id, title })), [{ id: draft.id, title: 'Synthetic publication' }])
   log('atomic-publication-and-exact-replay', { version: 2, auditRows: 2, receipts: 2 })
 
   await runtime.dispose()
   runtime = start()
   db = await runtime.getD1Database('DB', 'operations')
-  assert.deepEqual(await request(board, 200, { role: 'viewer' }), published)
+  assert.deepEqual(await observeBoard('viewer'), published)
   assert.deepEqual(await observePublish(200), result)
   if (!transport) {
     await competingReplays()
