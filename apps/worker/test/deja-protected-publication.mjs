@@ -535,6 +535,13 @@ try {
     await db.prepare("CREATE TRIGGER fixture_reject_regrant BEFORE INSERT ON audit_events WHEN NEW.entity_type='user' BEGIN SELECT RAISE(ABORT, 'synthetic regrant audit failure'); END").run()
     try {
       await request(recoveryPath, 500, { ...currentRegrant, role: 'bootstrap' })
+      // A cold read alone could hide stale authorization in the live process.
+      // Exercise both receipt lookup and a fresh mutation before restarting.
+      await assertStillRetired()
+      await request(publish, 403, { ...publishRequest, role: 'recovery' })
+      await request(publish, 403, { role: 'recovery', actor: recovery.id, key: key(), raw })
+      await assertStillRetired()
+      log('recovery-regrant-denied-before-restart', { denied: 2, publications: 1, outboundEvents: 0 })
     } finally {
       await db.prepare('DROP TRIGGER fixture_reject_regrant').run()
     }
