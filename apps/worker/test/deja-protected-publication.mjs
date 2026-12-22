@@ -126,7 +126,8 @@ function start(environment = 'local') {
     }
   }
   const uiWorker = name => ({
-    ...common, name: name + '-ui', script: assets, outboundService: blockedEgress,
+    ...common, name: name + '-ui', ...measured('assets', assets), outboundService: blockedEgress,
+    serviceBindings: { FIXTURE_SAMPLE: collect },
     assets: { directory: assetDirectory(name), binding: 'ASSETS', run_worker_first: true, routerConfig: { has_user_worker: true } },
   })
   return new Miniflare(convertV4MiniflareOptions({
@@ -143,9 +144,10 @@ function start(environment = 'local') {
 }
 
 let runtime
-async function request(path, expected, { role, raw, key, actor, requestOrigin = origin, accept, method, trace } = {}) {
+async function request(path, expected, { role, raw, key, actor, requestOrigin = origin, accept, method, trace, selector } = {}) {
   const headers = new globalThis.Headers()
   if (trace) headers.set('X-Fixture-Trace', trace)
+  if (selector) headers.set('X-Status-Preview', selector)
   if (role) headers.set('Cf-Access-Jwt-Assertion', tokens[role])
   if (accept) headers.set('Accept', accept)
   if (raw !== undefined) {
@@ -428,6 +430,43 @@ try {
     }
     return result
   }
+  // A wrong selector must never fall through to this board or its assets.
+  // No preview dispatcher is bound. A well-formed selector fails closed.
+  async function observeRoute(path, role, selector, status, components) {
+    assert.equal(samples.length, 0)
+    const trace = randomUUID()
+    const value = await request(path, status, { role, selector, trace })
+    const rows = samples.splice(0)
+    assert.deepEqual(rows.map(row => row.component), components)
+    assert.deepEqual(rows.map(row => row.status), components.map(component =>
+      component === 'gateway' || role === 'otherAudience' ? status : 200))
+    for (const row of rows) {
+      assert.ok(Number.isFinite(row.elapsedMs) && row.elapsedMs >= 0)
+      assert.deepEqual(row, {
+        id: trace, component: row.component, bundle: digests[row.component], status: row.status, elapsedMs: row.elapsedMs,
+      })
+      log('local-route-span', row)
+    }
+    assert.equal(rows.at(-1).status, status)
+    if (status !== 200) {
+      assert.ok(!JSON.stringify(value).includes(draft.id))
+      assert.ok(!JSON.stringify(value).includes('Synthetic publication'))
+    }
+    return value
+  }
+  const absent = 'branch-' + '1'.repeat(24)
+  for (const path of [board, statusModule, adminModule]) {
+    await observeRoute(path, 'operator', 'bad-selector', 400, ['gateway'])
+    await observeRoute(path, 'otherAudience', absent, 401, ['api', 'gateway'])
+    await observeRoute(path, 'operator', absent, 503, ['api', 'gateway'])
+  }
+  await observeRoute(adminModule, 'viewer', undefined, 403, ['api', 'gateway'])
+  const assetChain = ['api', 'assets', 'gateway']
+  assert.equal(await observeRoute(statusModule, 'viewer', undefined, 200, assetChain),
+    await readFile(join(assetDirectory('status'), statusModule), 'utf8'))
+  assert.equal(await observeRoute(adminModule, 'operator', undefined, 200, assetChain),
+    await readFile(join(assetDirectory('admin'), adminModule.slice('/admin'.length)), 'utf8'))
+  assert.deepEqual(await state(), committed)
   const published = await observeBoard('viewer')
   await observeBoard(undefined)
   await observeBoard('otherAudience')
