@@ -31,6 +31,12 @@ const tokens = Object.fromEntries(await Promise.all(names.map(async role => [
     .setExpirationTime('5m').sign(keys.privateKey),
 ])))
 
+// Valid signature and issuer, deliberately scoped to a different application.
+tokens.otherAudience = await new SignJWT({ email: 'viewer@example.test' })
+  .setProtectedHeader({ alg: 'RS256', kid: jwk.kid }).setIssuer(issuer)
+  .setAudience(audience + '-other').setSubject('viewer').setIssuedAt()
+  .setExpirationTime('5m').sign(keys.privateKey)
+
 async function bundle(entry) {
   const result = await build({
     entryPoints: [join(root, 'apps/gateway', entry)], bundle: true, write: false,
@@ -366,6 +372,13 @@ try {
       request(publish, 200, publishRequest),
     ])
     assert.deepEqual(retries[0], retries[1])
+    // This is an upper bound from both acknowledgements to the first
+    // authorized read. It does not measure provider replication latency.
+    const acknowledged = globalThis.performance.now()
+    const immediate = await observeBoard('viewer')
+    const elapsedMs = globalThis.performance.now() - acknowledged
+    assert.deepEqual(immediate.map(row => row.id), [draft.id])
+    log('ack-to-board-read', { elapsedMs, visible: 1 })
     const recovered = await state()
     assert.deepEqual(recovered.row, { draft: 0, version: 2 })
     assert.equal(recovered.audit.filter(entry => entry.action === 'publish').length, 1)
@@ -398,8 +411,12 @@ try {
   async function observeBoard(role) {
     assert.equal(samples.length, 0)
     const trace = randomUUID()
-    const status = role ? 200 : 401
+    const status = role === 'viewer' ? 200 : 401
     const result = await request(board, status, { role, trace })
+    if (status === 401) {
+      assert.ok(!JSON.stringify(result).includes(draft.id))
+      assert.ok(!JSON.stringify(result).includes('Synthetic publication'))
+    }
     const pair = samples.splice(0)
     assert.deepEqual(pair.map(row => row.component), ['api', 'gateway'])
     for (const row of pair) {
@@ -413,6 +430,8 @@ try {
   }
   const published = await observeBoard('viewer')
   await observeBoard(undefined)
+  await observeBoard('otherAudience')
+  assert.deepEqual(await state(), committed)
   assert.deepEqual(await observeBoard('viewer'), published)
   assert.deepEqual(published.map(({ id, title }) => ({ id, title })), [{ id: draft.id, title: 'Synthetic publication' }])
   log('atomic-publication-and-exact-replay', { version: 2, auditRows: 2, receipts: 2 })
@@ -420,6 +439,7 @@ try {
   await runtime.dispose()
   runtime = start()
   db = await runtime.getD1Database('DB', 'operations')
+  await observeBoard('otherAudience')
   assert.deepEqual(await observeBoard('viewer'), published)
   assert.deepEqual(await observePublish(200), result)
   if (!transport) {
