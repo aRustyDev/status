@@ -521,12 +521,28 @@ try {
       request(recoveryPath, 403, { ...currentRegrant, role: 'operator' }),
       request(recoveryPath, 403, { ...currentRegrant, role: 'recovery' }),
     ])
-    const afterDeniedRegrant = await request('/api/v1/auth/me', 200, { role: 'recovery' })
-    assert.equal(afterDeniedRegrant.role, 'viewer')
-    assert.equal(afterDeniedRegrant.version, retired.version)
-    assert.deepEqual(await recoveryAudit(), [grantEvent, ['update', 'bootstrap@example.test', { role: 'viewer' }]])
-    assert.deepEqual(await state(), committed)
+    const assertStillRetired = async () => {
+      const viewer = await request('/api/v1/auth/me', 200, { role: 'recovery' })
+      assert.equal(viewer.role, 'viewer')
+      assert.equal(viewer.version, retired.version)
+      assert.deepEqual(await recoveryAudit(), [grantEvent, ['update', 'bootstrap@example.test', { role: 'viewer' }]])
+      assert.deepEqual(await state(), committed)
+    }
+    await assertStillRetired()
     log('recovery-current-version-regrant-denied', { publisher: 403, retired: 403, outboundEvents: 0 })
+    // Even an authorized regrant must remain atomic with its audit. Lose
+    // the runtime after the failed transaction and read the role back cold.
+    await db.prepare("CREATE TRIGGER fixture_reject_regrant BEFORE INSERT ON audit_events WHEN NEW.entity_type='user' BEGIN SELECT RAISE(ABORT, 'synthetic regrant audit failure'); END").run()
+    try {
+      await request(recoveryPath, 500, { ...currentRegrant, role: 'bootstrap' })
+    } finally {
+      await db.prepare('DROP TRIGGER fixture_reject_regrant').run()
+    }
+    await runtime.dispose()
+    runtime = start()
+    db = await runtime.getD1Database('DB', 'operations')
+    await assertStillRetired()
+    log('recovery-regrant-audit-rollback', { failed: 500, role: 'viewer', outboundEvents: 0 })
     log('recovery-stale-intents-after-restart', { retire: 409, regrant: 409, outboundEvents: 0 })
     log('recovery-retirement-audit-rollback', {
       failed: 500, selfRetirement: 403, concurrentRetries: retries, staleRetry: 409, committedRetirements: 1, outboundEvents: 0,
