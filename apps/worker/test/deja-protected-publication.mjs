@@ -543,6 +543,28 @@ try {
     db = await runtime.getD1Database('DB', 'operations')
     await assertStillRetired()
     log('recovery-regrant-audit-rollback', { failed: 500, role: 'viewer', outboundEvents: 0 })
+    // Retry the failed recovery grant using the same version. One
+    // retry wins and the other sees a conflict. Retire the new version again
+    // before checking the original receipt from a cold process.
+    const regrant = { ...currentRegrant, role: 'bootstrap' }
+    const retried = await Promise.all([request(recoveryPath, [200, 409], regrant), request(recoveryPath, [200, 409], regrant)])
+    assert.deepEqual(retried.sort((a, b) => a - b), [200, 409])
+    const restored = await request('/api/v1/auth/me', 200, { role: 'recovery' })
+    assert.equal(restored.version, retired.version + 1)
+    assert.equal(restored.role, 'operator')
+    await request(recoveryPath, 409, retire)
+    await request(recoveryPath, 200, { ...retire, raw: JSON.stringify({ role: 'viewer', version: restored.version }) })
+    await runtime.dispose()
+    runtime = start()
+    db = await runtime.getD1Database('DB', 'operations')
+    await request(recoveryPath, 409, regrant)
+    const closed = await request('/api/v1/auth/me', 200, { role: 'recovery' })
+    assert.equal(closed.role, 'viewer')
+    assert.equal(closed.version, restored.version + 1)
+    const retiredEvent = ['update', 'bootstrap@example.test', { role: 'viewer' }]
+    assert.deepEqual(await recoveryAudit(), [grantEvent, retiredEvent, grantEvent, retiredEvent])
+    assert.deepEqual(await state(), committed)
+    log('recovery-regrant-retired-again', { retried, stale: 409, role: 'viewer', outboundEvents: 0 })
     log('recovery-stale-intents-after-restart', { retire: 409, regrant: 409, outboundEvents: 0 })
     log('recovery-retirement-audit-rollback', {
       failed: 500, selfRetirement: 403, concurrentRetries: retries, staleRetry: 409, committedRetirements: 1, outboundEvents: 0,
