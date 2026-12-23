@@ -1096,7 +1096,7 @@ test('disabled and stale dependency checks cannot suppress a fresh outage', asyn
   } finally { Date.now = realNow; sqlite.close() }
 })
 
-test('saved OAuth2 and CAS checks share manual and scheduled execution and redact credentials', async () => {
+async function savedAuthFixture() {
   const { sqlite, now, env } = fixture()
   sqlite.exec(readFileSync(new URL('../../worker/migrations/0008_vault.sql', import.meta.url), 'utf8'))
   sqlite.exec(readFileSync(new URL('../../worker/migrations/0015_monitor_request.sql', import.meta.url), 'utf8'))
@@ -1117,6 +1117,11 @@ test('saved OAuth2 and CAS checks share manual and scheduled execution and redac
   const referencedEndpoint = { ...endpoint, authProviders: { ...endpoint.authProviders, oauth2: { providerRef: 'oauth' } } }
   const runtime = { ...env, ENDPOINTS: JSON.stringify([referencedEndpoint]), OAUTH2_PROVIDERS: JSON.stringify([endpoint.authProviders.oauth2]), VAULT_ENCRYPTION_KEY: keyHex, MONITOR_AUTH_READY: 'true', MONITOR_OAUTH2_READY: 'true', MONITOR_CAS_READY: 'true' }
   const connected = { ...runtime, CAS_PROBE: { fetch: (request: Request) => casWorker.fetch(request, runtime as never) } }
+  return { sqlite, now, nonce, b64, endpoint, runtime, casWorker, connected }
+}
+
+test('saved OAuth2 and CAS checks share manual and scheduled execution and redact credentials', async () => {
+  const { sqlite, now, nonce, b64, endpoint, runtime, casWorker, connected } = await savedAuthFixture()
   let calls: string[] = []
   const spans: { name: string; attributes: Record<string, unknown> }[] = []
   const tracing = { enterSpan: async (name: string, work: (span: unknown) => Promise<unknown>) => {
@@ -1150,7 +1155,8 @@ test('saved OAuth2 and CAS checks share manual and scheduled execution and redac
     const checkSpans = spans.filter(span => span.name === 'monitor.check')
     assert.deepEqual(checkSpans.map(span => span.attributes['monitor.execution']), ['manual', 'scheduled'])
     assert.ok(checkSpans.every(span => span.attributes['monitor.check_id'] === 'check-0' && span.attributes['monitor.revision'] === checkVersion && span.attributes['monitor.outcome'] === 'up'))
-    if (type === 'cas') assert.ok(spans.some(span => span.name === 'monitor.cas' && typeof span.attributes['monitor.cas.ticket_ms'] === 'number'))
+    if (type === 'cas') assert.deepEqual(spans.filter(span => span.name === 'monitor.cas').map(span => span.attributes),
+      [{ 'monitor.cas.outcome': 'returned' }, { 'monitor.cas.outcome': 'returned' }])
     assert.doesNotMatch(JSON.stringify(spans), /fixture-secret|fixture-token|fixture-cookie|ST-fixture/)
     spans.length = 0
     assert.equal(sqlite.prepare('SELECT last_status FROM http_checks WHERE id=?').get('check-0')?.last_status, 'up')
@@ -1211,4 +1217,113 @@ test('saved OAuth2 and CAS checks share manual and scheduled execution and redac
   assert.match(await missing.text(), /credential_unavailable/)
   assert.equal(rejectedCalls, 1)
   sqlite.close()
+})
+
+test('standalone CAS is private with no target capture or default caller grant', () => {
+  const config = (file: string) => JSON.parse(readFileSync(new URL('../' + file, import.meta.url), 'utf8'))
+  const cas = config('cas.wrangler.jsonc')
+  const probe = config('wrangler.jsonc')
+  for (const env of [cas, ...Object.values(cas.env) as typeof cas[]]) {
+    assert.equal(env.workers_dev, false)
+    assert.equal(env.preview_urls, false)
+    assert.deepEqual(env.observability, {
+      enabled: false, logs: { enabled: false }, traces: { enabled: false },
+    })
+    assert.notEqual(env.vars?.MONITOR_CAS_READY, 'true')
+    assert.deepEqual(env.routes ?? [], [])
+  }
+  for (const env of [probe, ...Object.values(probe.env) as typeof probe[]]) {
+    assert.notEqual(env.vars?.MONITOR_CAS_READY, 'true')
+    assert.ok(!(env.services ?? []).some((service: { binding: string }) => service.binding === 'CAS_PROBE'))
+  }
+})
+
+test('CAS caller counts terminal outcomes without exporting target data', async t => {
+  const { sqlite, runtime, endpoint, casWorker } = await savedAuthFixture()
+  t.after(() => sqlite.close())
+  const auth = { type: 'cas', cas: { providerId: 'cas', vault: { vaultId: 1, secretId: 2 } } }
+  sqlite.prepare('UPDATE http_checks SET advanced_config=? WHERE id=?')
+    .run(JSON.stringify({ auth, timeoutMs: 1000, attempts: 1 }), 'check-0')
+  const checkVersion = Number(sqlite.prepare('SELECT config_version FROM http_checks WHERE id=?').get('check-0')?.config_version)
+  const outcomes: string[] = []
+  const logs: unknown[] = []
+  for (const name of ['log', 'error', 'warn', 'info', 'debug'] as const) {
+    t.mock.method(console, name, (...args: unknown[]) => { logs.push(args) })
+  }
+  const tracing = { enterSpan: async (name: string, work: (span: unknown) => Promise<unknown>) => {
+    const fields: Record<string, unknown> = {}
+    const result = await work({
+      setAttribute: (key: string, value: unknown) => { fields[key] = value },
+      setAttributes: (values: object) => { Object.assign(fields, values) },
+    })
+    assert.doesNotMatch(JSON.stringify(fields), /fixture-|ST-private|TGT-private|secret|https?:|cookie|@/)
+    if (name === 'monitor.cas') {
+      assert.deepEqual(Object.keys(fields), ['monitor.cas.outcome'])
+      outcomes.push(String(fields['monitor.cas.outcome']))
+    }
+    return result
+  } }
+  let helpers = 0
+  let provider = 0
+  let target = 0
+  globalThis.fetch = async url => {
+    if (String(url) === endpoint.authProviders.cas.url) {
+      provider++
+      return new Response(null, { status: 201, headers: { location: '/v1/tickets/TGT-private' } })
+    }
+    if (String(url).endsWith('/TGT-private')) return new Response('ST-private')
+    if (String(url) === endpoint.url + '?ticket=ST-private') {
+      return new Response(null, { headers: { 'set-cookie': 'session=fixture-cookie' } })
+    }
+    assert.equal(String(url), endpoint.url)
+    target++
+    return new Response('fixture-sensitive-target', { headers: { 'x-status-cas-failure': 'fixture-secret' } })
+  }
+  const direct = await casWorker.fetch(new Request('https://cas-probe.internal/check', {
+    method: 'POST', body: JSON.stringify({ checkId: 'check-0', checkVersion, provider: 'forged' }),
+  }), runtime as never)
+  assert.equal(direct.status, 502)
+  assert.equal(provider, 0)
+  const disabled = await worker.fetch(new Request('https://probe.internal/test', {
+    method: 'POST', body: JSON.stringify({ checkId: 'check-0', checkVersion }),
+  }), { ...runtime, MONITOR_CAS_READY: 'false', CAS_PROBE: { fetch: () => { helpers++; throw new Error() } } } as never,
+  { tracing } as never)
+  assert.match(await disabled.text(), /credential_unavailable/)
+  assert.equal(helpers, 0)
+  assert.equal(outcomes.length, 0)
+  for (const [mode, expected] of [
+    ['ok', 'returned'], ['stale', 'denied'], ['altered', 'denied'], ['unbound', 'unbound'],
+    ['wrong-binding', 'unbound'], ['failure', 'failed'], ['timeout', 'timeout'], ['recovered', 'returned'],
+  ]) {
+    const before = { helpers, provider, target, count: outcomes.length }
+    const binding = { fetch: async (request: Request) => {
+      helpers++
+      if (mode === 'failure') throw new Error('fixture-sensitive-target')
+      if (mode === 'timeout') return new Promise<Response>((_, reject) => {
+        request.signal.addEventListener('abort', () => reject(new Error('fixture-secret')), { once: true })
+      })
+      if (mode === 'stale') {
+        const data = await request.json() as { credential: { version: number } }
+        data.credential.version++
+        request = new Request(request.url, { method: 'POST', body: JSON.stringify(data) })
+      }
+      const env = mode === 'altered' ? { ...runtime, ENDPOINTS: runtime.ENDPOINTS.replace('target.example', 'other.example') } : runtime
+      return casWorker.fetch(request, env as never)
+    } }
+    const result = await worker.fetch(new Request('https://probe.internal/test', {
+      method: 'POST', body: JSON.stringify({ checkId: 'check-0', checkVersion }),
+    }), { ...runtime, CAS_PROBE: mode === 'unbound' ? undefined : mode === 'wrong-binding' ? {} : binding } as never, { tracing } as never)
+    const body = await result.text()
+    assert.doesNotMatch(body, /fixture-|ST-private|TGT-private|https?:|cookie|@/)
+    assert.equal(JSON.parse(body).overall, expected === 'returned' ? 'ok' : 'error', mode)
+    if (mode === 'timeout') assert.match(body, /request_timeout/)
+    assert.deepEqual(outcomes.slice(before.count), [expected], mode)
+    assert.equal(helpers - before.helpers, expected === 'unbound' ? 0 : 1)
+    assert.equal(provider - before.provider, Number(expected === 'returned'))
+    assert.equal(target - before.target, Number(expected === 'returned'))
+  }
+  assert.deepEqual(logs, [])
+  const counts = Object.fromEntries(Object.entries(Object.groupBy(outcomes, outcome => outcome)).map(([k, v]) => [k, v!.length]))
+  assert.deepEqual(counts, { returned: 2, denied: 2, unbound: 2, failed: 1, timeout: 1 })
+  t.diagnostic(JSON.stringify({ counts, helpers, provider, target }))
 })

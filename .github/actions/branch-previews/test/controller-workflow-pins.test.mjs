@@ -26,6 +26,10 @@ test('Status caller uses its own trusted reusable workflows and a consistent imm
   ].filter(step => step.uses?.startsWith(actionPrefix))
   assert.deepEqual(operations.map(step => step.with.operation), ['check', 'build', 'check', 'deploy', 'reconcile'])
   const refs = new Set(operations.map(step => step.uses.slice(actionPrefix.length)))
+  const review = readWorkflow('test-branch-previews').jobs['review-artifact'].steps
+  const builds = review.filter(step => step.uses?.startsWith(actionPrefix))
+  assert.equal(builds.length, 1)
+  refs.add(builds[0].uses.slice(actionPrefix.length))
   assert.equal(refs.size, 1)
   assert.match([...refs][0], /^[0-9a-f]{40}$/)
 })
@@ -39,6 +43,10 @@ test('the pinned controller is an ancestor and its dispatcher handles retired se
   }
   const pin = readWorkflow('reconcile').jobs.reconcile.steps.find(step => step.uses?.startsWith(actionPrefix)).uses.slice(actionPrefix.length)
   assert.doesNotThrow(() => git('merge-base', '--is-ancestor', pin, 'refs/remotes/origin/main'), 'controller pin must be an ancestor of origin/main')
+  // A new pin must carry the same privacy-tested generator as this checkout.
+  const generator = 'src/branch-workers.mjs'
+  assert.equal(git('show', `${pin}:.github/actions/branch-previews/${generator}`),
+    readFileSync(new URL('../' + generator, import.meta.url), 'utf8').trim())
   const source = git('show', `${pin}:.github/actions/branch-previews/runtime/dispatcher.ts`)
   const result = await build({
     stdin: { contents: source, sourcefile: 'dispatcher.ts', resolveDir: actionDir, loader: 'ts' },
