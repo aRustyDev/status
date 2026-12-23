@@ -842,8 +842,9 @@ try {
       const principal = await current(role)
       const change = await db.prepare(`UPDATE fixture_route SET read_only=1,epoch=epoch+1
         WHERE read_only=0 AND epoch=? AND rollback_actor=? AND EXISTS
-        (SELECT 1 FROM users WHERE id=rollback_actor AND role='operator')`).bind(expected, principal.id).run()
-      return change.meta.changes
+        (SELECT 1 FROM users WHERE id=rollback_actor AND role='operator') RETURNING epoch`).bind(expected, principal.id).all()
+      // D1 meta.changes includes the audit trigger. Count only returned route rows.
+      return change.results.length
     }
     await db.prepare(`CREATE TRIGGER fixture_audit AFTER UPDATE ON fixture_route
       BEGIN INSERT INTO fixture_reversal VALUES(NEW.epoch,NEW.rollback_actor); END`).run()
