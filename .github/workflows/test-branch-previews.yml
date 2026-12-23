@@ -36,7 +36,7 @@ jobs:
         with:
           node-version: 26.10.0
       - name: Build the exact commit for review
-        uses: aRustyDev/status/.github/actions/branch-previews@918ec2ce6515497c8cc98608ef40be168e42d00a
+        uses: aRustyDev/status/.github/actions/branch-previews@9776d3fdca548ba94f45178ff973d376a35c311b
         with:
           operation: build
         env:

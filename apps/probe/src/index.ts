@@ -186,20 +186,34 @@ async function evaluateConfigured(check: Check, config: HttpMonitorConfig, env: 
       }
       if (init.signal?.aborted) throw new Error('Check timed out')
       if (config.auth?.type === 'cas') {
-        const service = env.CAS_PROBE
-        if (!service || typeof service !== 'object' || !('fetch' in service) || typeof service.fetch !== 'function') { credentialFault = true; throw new Error('Check unavailable') }
-        const callCas = () => (service as { fetch: (request: Request) => Promise<Response> }).fetch(new Request('https://cas-probe.internal/check', {
-          method: 'POST', headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ checkId: check.id, checkVersion: check.config_version, credential }), signal: init.signal,
-        }))
-        const response = tracing ? await tracing.enterSpan('monitor.cas', async span => {
-          const result = await callCas()
-          for (const step of ['grant', 'ticket', 'callback', 'target']) {
-            const value = result.headers.get(`x-status-cas-${step}-ms`)
-            if (value && /^\d{1,6}$/.test(value)) span.setAttribute(`monitor.cas.${step}_ms`, Number(value))
+        // Only the Probe observes this boundary. Never attach helper headers,
+        // exceptions, response data or credential identifiers to the span.
+        const callCas = async () => {
+          const service = env.CAS_PROBE
+          if (!service || typeof service !== 'object' || !('fetch' in service) || typeof service.fetch !== 'function') {
+            return { outcome: 'unbound' } as const
           }
-          return result
+          try {
+            const response = await service.fetch(new Request('https://cas-probe.internal/check', {
+              method: 'POST', headers: { 'content-type': 'application/json' },
+              body: JSON.stringify({ checkId: check.id, checkVersion: check.config_version, credential }), signal: init.signal,
+            })) as Response
+            const failure = response.headers.get('x-status-cas-failure')
+            return { response, outcome: failure === 'credential' ? 'denied' : failure ? 'failed' : 'returned' } as const
+          } catch {
+            return { outcome: init.signal?.aborted ? 'timeout' : 'failed' } as const
+          }
+        }
+        const result = tracing ? await tracing.enterSpan('monitor.cas', async span => {
+          const attempt = await callCas()
+          span.setAttribute('monitor.cas.outcome', attempt.outcome)
+          return attempt
         }) : await callCas()
+        if (!result.response) {
+          if (result.outcome === 'unbound') credentialFault = true
+          throw new Error('Check unavailable')
+        }
+        const response = result.response
         const headers = new Headers(response.headers)
         for (const step of ['grant', 'ticket', 'callback', 'target']) headers.delete(`x-status-cas-${step}-ms`)
         const failure = headers.get('x-status-cas-failure')
