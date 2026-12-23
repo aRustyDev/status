@@ -15,7 +15,7 @@ import { checkFallback, FallbackConflictError, getFallback, publishFallback, sav
 import { boundedBody, receiptContext, ReceiptError, type Receipt, type ReceiptContext } from './idempotency'
 import { resolveStorage, StorageConfigurationError } from './storage/config'
 import type { ApplicationStorage, AuditQuery, MonitorMutation, Role, StoredCheck, User } from './storage/contract'
-import { localPublicationRelay, relayPublications, type PublicationRelayEnv } from './publication-relay'
+import { localPublicationRelay, publicationApplicationId, relayPublications, type PublicationRelayEnv } from './publication-relay'
 
 interface Env extends EmailChannelEnv, PublicationRelayEnv {
   DB: D1Database
@@ -427,7 +427,7 @@ async function api(request: Request, env: Env, user: User, path: string, receipt
       const replay = await storage.records.updateIncident({
         id: recordId, title, impact, status, draft, resolvedAt, now, actorEmail: user.email,
         version: version(body), receipt, event, componentIds: ids, openingBody, updateBody,
-        publicationApplicationId: event === 'publish' ? localPublicationRelay(env)?.applicationId : undefined,
+        publicationApplicationId: event === 'publish' ? publicationApplicationId(env) : undefined,
       })
       if (replay) return replayReceipt(storage, receipt!, replay)
       return json({id:recordId,version:Number(body.version)+1})
@@ -927,7 +927,7 @@ async function bspApi(request: Request, env: Env, user: User, path: string, rece
     const replay = await storage.records.createIncident({
       id: incidentId, title, impact, status, draft: body.draft as boolean, body: message, componentIds: ids,
       now, actorEmail: user.email, receipt, includeAlias: true,
-      publicationApplicationId: !body.draft ? localPublicationRelay(env)?.applicationId : undefined,
+      publicationApplicationId: !body.draft ? publicationApplicationId(env) : undefined,
     })
     if (replay) return replayReceipt(storage, receipt!, replay)
     const alias = await storage.records.alias('incident', incidentId)

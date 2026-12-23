@@ -6,12 +6,21 @@ const retryDelayMs = 30_000
 
 export interface PublicationRelayEnv {
   DEPLOYMENT_ENVIRONMENT?: string
+  LOCAL_PUBLICATION_OUTBOX_ONLY?: string
   LOCAL_AETHERSPRITE_APPLICATION_ID?: string
   LOCAL_AETHERSPRITE_TOKEN?: string
   LOCAL_AETHERSPRITE?: Fetcher
 }
 
+// This reserved fixture application is outside the relay's UUID namespace.
+// Even a later process with a real local transport cannot drain these rows.
+export function publicationApplicationId(env: PublicationRelayEnv) {
+  if (env.DEPLOYMENT_ENVIRONMENT === 'local' && env.LOCAL_PUBLICATION_OUTBOX_ONLY === 'true') return 'local-disabled'
+  return localPublicationRelay(env)?.applicationId
+}
+
 export function localPublicationRelay(env: PublicationRelayEnv) {
+  if (env.LOCAL_PUBLICATION_OUTBOX_ONLY === 'true') return undefined
   if (env.DEPLOYMENT_ENVIRONMENT !== 'local' || !env.LOCAL_AETHERSPRITE ||
       !env.LOCAL_AETHERSPRITE_APPLICATION_ID || !uuid.test(env.LOCAL_AETHERSPRITE_APPLICATION_ID) ||
       !env.LOCAL_AETHERSPRITE_TOKEN || !token.test(env.LOCAL_AETHERSPRITE_TOKEN)) return undefined

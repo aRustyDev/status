@@ -41,3 +41,21 @@ For a future isolated rehearsal, record each item below in the access-controlled
 | After | The teardown owner retires only the approved preview through the controller. A separate readback must show selector rejection, dedicated database and release retirement, revoked temporary access, no pending delivery and an unchanged baseline. Record receipt location, retention expiry and the owner of every residual item. |
 
 This checklist prepares a rehearsal. A single-operator run leaves the independent rollback gate open.
+
+<a id="gate-inert-publication"></a>
+## Interrupted publication with delivery disabled
+
+With locked dependencies installed, run the existing bootstrap and a second isolated exercise from the repository root.
+
+```sh
+DEJA_FIXTURE_TRANSPORT='' WRANGLER_SEND_METRICS=false npm run bootstrap:deja
+DEJA_FIXTURE_TRANSPORT='' WRANGLER_SEND_METRICS=false node apps/worker/test/deja-protected-publication.mjs --inert-outbox
+node --import tsx --test apps/worker/test/publication-mode.test.ts
+```
+
+The second run starts fresh local D1 and enables only the Operations binding `LOCAL_PUBLICATION_OUTBOX_ONLY=true` in the local environment. It rejects a configured fixture transport. The normal incident transaction writes an obligation for the reserved application `local-disabled`, outside the relay's accepted UUID namespace. No producer credential or sender is bound. A conflicting transport configuration cannot enable the relay in this mode.
+
+<a id="sig-inert-publication"></a>
+Check the independent D1 readbacks and the `inert-publication-recovery` summary. Audit, outbox and receipt faults must each leave the original draft and no partial effects. The test discards the first successful response at the Gateway wrapper after the private API returns 200. The caller gets an empty 502. Restart the runtime on the same temporary database, then retry identical bytes alongside changed bytes and a different actor. Expect 200, 409 and 403 respectively. Confirm one published revision, one publication audit, one publication receipt, the same pending envelope and zero send attempts after a local relay tick. Check that the viewer sees the committed incident. Teardown must report `local-fixture-removed`.
+
+Keep this local witness separate from the earlier seeded rollback fixture, hosted writer authority, real projection latency and Aethersprite delivery. It prepares [Operations observation](deja-observability.md#sig-operations). End-to-end telemetry loss, complete command correlation and independent review remain open.

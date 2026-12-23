@@ -12,6 +12,8 @@ import { exportJWK, generateKeyPair, SignJWT } from 'jose'
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare'
 import { createAetherspriteFixture } from './deja-aethersprite-fixture.mjs'
 
+const inert = process.argv.includes('--inert-outbox')
+if (inert && process.env.DEJA_FIXTURE_TRANSPORT) throw new Error('Inert fixture forbids transport')
 const root = fileURLToPath(new URL('../../..', import.meta.url))
 const manifest = JSON.parse(await readFile(join(root, '.github/previews.yml'), 'utf8'))
 const date = manifest.compatibilityDate
@@ -100,6 +102,12 @@ function measured(component, script) {
         }
         const start = performance.now()
         const response = await worker.fetch(request, env, ctx)
+        // Withhold the worker's successful reply at the client boundary.
+        if ('${component}' === 'gateway' && response.status === 200 &&
+            request.headers.get('X-Fixture-Lose-Reply') === '1') {
+          await response.body?.cancel()
+          return new Response(null, {status: 502, headers:{'Cache-Control':'no-store'}})
+        }
         await env.FIXTURE_SAMPLE.fetch('https://sample.invalid/', {
           method: 'POST',
           body: JSON.stringify({
@@ -132,6 +140,7 @@ function start(environment = 'local', readOnly = false) {
       bindings: {
         API_SCOPE: scope, ACCESS_TEAM_DOMAIN: new URL(issuer).hostname,
         ACCESS_AUD: audience, GATUS_REQUIRED: 'false', ENDPOINTS: '[]', DEPLOYMENT_ENVIRONMENT: environment,
+        ...(inert && scope === 'operations' && { LOCAL_PUBLICATION_OUTBOX_ONLY: 'true' }),
         ...(withTransport && {
           LOCAL_AETHERSPRITE_APPLICATION_ID: transport.app, LOCAL_AETHERSPRITE_TOKEN: transport.token,
           ...(environment === 'local' && {
@@ -154,7 +163,7 @@ function start(environment = 'local', readOnly = false) {
     assets: { directory: assetDirectory(name), binding: 'ASSETS', run_worker_first: true, routerConfig: { has_user_worker: true } },
   })
   return new Miniflare(convertV4MiniflareOptions({
-    host: '127.0.0.1', port: 0, resourcePersistencePath: join(fixture, 'v3'),
+    cf: false, host: '127.0.0.1', port: 0, resourcePersistencePath: join(fixture, 'v3'),
     workers: [{
       ...common, name: 'gateway', ...measured('gateway', gateway), outboundService: blockedEgress,
       bindings: { UI_MODE: 'bsp', FIXTURE_READ_ONLY: readOnly ? '1' : '0' },
@@ -167,8 +176,9 @@ function start(environment = 'local', readOnly = false) {
 }
 
 let runtime
-async function request(path, expected, { role, raw, key, actor, requestOrigin = origin, accept, method, trace, selector, holdProjection = false } = {}) {
+async function request(path, expected, { role, raw, key, actor, requestOrigin = origin, accept, method, trace, selector, holdProjection = false, loseReply = false } = {}) {
   const headers = new globalThis.Headers()
+  if (loseReply) headers.set('X-Fixture-Lose-Reply', '1')
   if (trace) headers.set('X-Fixture-Trace', trace)
   if (holdProjection) headers.set('X-Fixture-Hold-Projection', '1')
   if (selector) headers.set('X-Status-Preview', selector)
@@ -199,7 +209,7 @@ async function request(path, expected, { role, raw, key, actor, requestOrigin = 
 const log = (check, details = {}) => print(JSON.stringify({ check, ...details }))
 const key = () => Date.now() + '.' + randomUUID()
 
-try {
+async function exercise() {
   if (process.env.DEJA_FIXTURE_TRANSPORT) {
     transport = await createAetherspriteFixture({
       source: process.env.DEJA_FIXTURE_TRANSPORT, port: process.env.DEJA_FIXTURE_PORT,
@@ -214,7 +224,7 @@ try {
   execFileSync('npm', ['exec', '-w', '@status/worker', '--offline', '--', 'wrangler',
     'd1', 'migrations', 'apply', 'DB', '--local', '--force', '--config', config, '--persist-to', fixture], {
     cwd: root, stdio: ['ignore', 'ignore', 'inherit'],
-    env: { ...process.env, WRANGLER_SEND_METRICS: 'false', WRANGLER_LOG_PATH: join(fixture, 'wrangler.log') },
+    env: { ...process.env, CLOUDFLARE_CF_FETCH_ENABLED: 'false', WRANGLER_SEND_METRICS: 'false', WRANGLER_LOG_PATH: join(fixture, 'wrangler.log') },
   })
 
   runtime = start()
@@ -387,7 +397,7 @@ try {
     log('rollback-restart-under-fault', { visible: 0, outboundEvents: 0 })
   }
   await db.prepare('DROP TRIGGER fixture_reject_publish').run()
-  if (transport) {
+  if (transport || inert) {
     await db.prepare("CREATE TRIGGER fixture_reject_outbox BEFORE INSERT ON incident_publication_outbox BEGIN SELECT RAISE(ABORT, 'synthetic outbox failure'); END").run()
     await request(publish, 500, publishRequest)
     assert.deepEqual(await state(), draftState)
@@ -406,6 +416,48 @@ try {
       await db.prepare('DROP TRIGGER fixture_reject_receipt').run()
     }
     log('receipt-failure-rolls-back-publication', { visible: 0, outboundEvents: 0 })
+    if (inert) {
+      const trace = randomUUID()
+      const lost = await request(publish, 502, { ...publishRequest, trace, loseReply: true })
+      assert.equal(lost, '')
+      // Only the private API completion was observed. The client got no receipt.
+      assert.deepEqual(samples.splice(0).map(row => [row.id, row.component, row.status]), [[trace, 'api', 200]])
+      const committed = await state()
+      assert.deepEqual(committed.row, { draft: 0, version: 2 })
+      assert.deepEqual(committed.audit.map(row => row.action), ['create', 'publish'])
+      assert.equal(committed.audit[1].actor_email, 'operator@example.test')
+      assert.equal(committed.receiptCount, draftState.receiptCount + 1)
+      assert.deepEqual(committed.receipts, [{ status: 201, result_version: 1 }, { status: 200, result_version: 2 }])
+      assert.equal(committed.outbox.length, 1)
+      const [pending] = committed.outbox
+      assert.equal(pending.application_id, 'local-disabled')
+      assert.equal(pending.incident_id, draft.id)
+      assert.equal(pending.revision, 2)
+      assert.equal(pending.state, 'pending')
+      assert.equal(pending.attempt_count, 0)
+      const envelope = JSON.parse(pending.wire_body)
+      assert.equal(envelope.event_id, pending.event_id)
+      assert.equal(envelope.application_id, pending.application_id)
+      assert.deepEqual(JSON.parse(envelope.payload), { schema_version: 1, incident_id: draft.id, revision: 2 })
+      const hash = createHash('sha256').update(['POST', publish, raw].join('\n')).digest('hex')
+      assert.equal(await db.prepare('SELECT request_hash FROM mutation_receipts WHERE request_key=? AND actor_id=?')
+        .bind(publishKey, operator.id).first('request_hash'), hash)
+      await runtime.dispose()
+      runtime = start()
+      db = await runtime.getD1Database('DB', 'operations')
+      assert.deepEqual(await state(), committed)
+      await competingReplays()
+      const operations = await runtime.getWorker('operations')
+      assert.equal((await operations.scheduled({ cron: '* * * * *' })).outcome, 'ok')
+      assert.deepEqual(await state(), committed)
+      assert.deepEqual((await observeBoard('viewer')).map(row => row.id), [draft.id])
+      log('inert-publication-recovery', {
+        lostReply: 502, privateCommit: 200, retries: 1, changedBytes: 409, wrongActor: 403,
+        revisions: 1, publishAudits: 1, publishReceipts: 1, pending: 1, sendAttempts: 0,
+        pendingAgeMs: Date.now() - pending.created_at,
+      })
+      return
+    }
     // Two simultaneous retries use the same operation identity after the
     // failed receipt write. Both must observe the single committed result.
     armProjectionBarrier()
@@ -899,6 +951,10 @@ try {
     log('fixture-route-reversal', {actors:2, reversalAudits:1, projectionCommits:1, restarts:2, pending:1, outboundEvents:0})
     assert.deepEqual(committed.outbox, [])
   }
+}
+
+try {
+  await exercise()
 } finally {
   try { await Promise.all([runtime?.dispose(), transport?.close()]) }
   finally {
