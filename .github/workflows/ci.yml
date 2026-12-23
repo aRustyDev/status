@@ -214,7 +214,9 @@ jobs:
         env:
           DEJA_FIXTURE_TRANSPORT: ''
           WRANGLER_SEND_METRICS: 'false'
-        run: node apps/worker/test/deja-protected-publication.mjs
+        run: |
+          node apps/worker/test/deja-protected-publication.mjs
+          node apps/worker/test/deja-protected-publication.mjs --inert-outbox
 
       - name: Upload board test reports
         if: always()
