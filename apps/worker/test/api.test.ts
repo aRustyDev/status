@@ -6,6 +6,7 @@ import { exportJWK, generateKeyPair, SignJWT } from 'jose'
 import { Miniflare, convertV4MiniflareOptions } from 'miniflare'
 import worker from '../src/index.ts'
 import gatewayModule from '../../gateway/index.ts'
+import { verifyGatewayEvidence } from './gateway-observation.ts'
 import { getSystemHealthReport } from '../src/system-health.ts'
 import { vaultApi, vaultKeyReady } from '../src/vault.ts'
 import probeWorker from '../../probe/src/index.ts'
@@ -98,7 +99,7 @@ async function request(path: string, token?: string, method = 'GET', body?: unkn
 
 before(async () => {
   if (process.env['USE_WORKERS_D1']) {
-    miniflare = new Miniflare(convertV4MiniflareOptions({ modules: true, script: 'export default {fetch(){return new Response()}}', d1Databases: ['DB'] }))
+    miniflare = new Miniflare(convertV4MiniflareOptions({ cf: false, modules: true, script: 'export default {fetch(){return new Response()}}', d1Databases: ['DB'] }))
     db = await miniflare.getD1Database('DB') as unknown as TestDatabase
     env.DB = db
     for (const file of ['0001_board.sql', '0002_checks.sql', '0003_endpoint_registry.sql', '0004_aliases.sql', '0005_gatus_sources.sql', '0006_advanced_http.sql', '0007_idempotency.sql', '0008_monitor_tags.sql', '0008_vault.sql', '0009_monitor_auth.sql', '0009_channels.sql', '0009_actions.sql', '0010_monitor_alert_links.sql', '0010_notification_transition_state.sql', '0011_email_channels.sql', '0012_notification_delivery_state.sql', '0013_notification_unlink_cancel.sql', '0014_monitor_alert_channel_limit.sql', '0015_monitor_dependencies.sql', '0015_monitor_request.sql', '0016_dependency_observations.sql', '0017_monitor_action_links.sql', '0018_delivery_history.sql']) {
@@ -239,6 +240,17 @@ test('the preview browser is a read-only viewer on its configured origin through
   assert.equal((await check(token, origin, { ...settings, DEPLOYMENT_ENVIRONMENT: 'production' })).status, 401)
   assert.equal((await check(token, 'https://production.example')).status, 401)
   assert.equal((await check(token, 'http://status.example', { ...settings, PREVIEW_BROWSER_ORIGIN: 'http://status.example' })).status, 401)
+})
+
+test('Gateway OBS-v1 joins signed Access decisions, routing and recovery', async t => {
+  const result = await verifyGatewayEvidence({
+    identity: req => worker.fetch(req, env as never),
+    operator: operatorToken, viewer: viewerToken,
+    wrongAudience: await sign('private-sentinel', 'private-sentinel@example.com', 'wrong'),
+    expired: await sign('private-sentinel', 'private-sentinel@example.com', audience, '-1m'),
+  })
+  assert.equal(await db.prepare('SELECT id FROM users WHERE subject=?').bind('private-sentinel').first(), null)
+  t.diagnostic(JSON.stringify(result))
 })
 
 test('gateway checks authenticated preview navigation and API requests without touching baseline D1', async () => {
