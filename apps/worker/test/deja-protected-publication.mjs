@@ -86,6 +86,10 @@ function measured(component, script) {
     export default {
       ...worker,
       async fetch(request, env, ctx) {
+        if ('${component}' === 'gateway' && env.FIXTURE_READ_ONLY === '1' &&
+            !['GET','HEAD'].includes(request.method)) {
+          return new Response(null, { status:405, headers:{'Cache-Control':'no-store'} })
+        }
         const id = request.headers.get('X-Fixture-Trace')
         if (!id) {
           const response = await worker.fetch(request, env, ctx)
@@ -119,7 +123,7 @@ async function collect(request) {
 }
 let transport
 const vaultKey = randomBytes(32).toString('hex')
-function start(environment = 'local') {
+function start(environment = 'local', readOnly = false) {
   const apiWorker = scope => {
     const withTransport = scope === 'operations' && transport
     return {
@@ -153,7 +157,7 @@ function start(environment = 'local') {
     host: '127.0.0.1', port: 0, resourcePersistencePath: join(fixture, 'v3'),
     workers: [{
       ...common, name: 'gateway', ...measured('gateway', gateway), outboundService: blockedEgress,
-      bindings: { UI_MODE: 'bsp' },
+      bindings: { UI_MODE: 'bsp', FIXTURE_READ_ONLY: readOnly ? '1' : '0' },
       serviceBindings: {
         FIXTURE_SAMPLE: collect, FIXTURE_BARRIER: holdProjection, API: 'operations', STATUS_API: 'status', MONITORING_API: 'monitoring',
         ADMIN_UI: 'admin-ui', STATUS_UI: 'status-ui',
@@ -817,6 +821,81 @@ try {
     assert((await outbox(local)).every(event => event.state === 'admitted'))
     log('drained-producer-revoked')
   } else {
+    // Private route-controller rehearsal only. The normal publication path
+    // above has finished. No transport binding, timer or subscriber is active.
+    assert.equal(Boolean(transport), false)
+    const current = async role => request('/api/v1/auth/me', 200, { role })
+    for (const role of ['operator','recovery']) {
+      const user = await current(role)
+      if (user.role !== 'operator') await request('/api/v1/admin/users/' + user.id, 200, {
+        role:'bootstrap', method:'PATCH', raw:JSON.stringify({role:'operator', version:user.version}),
+      })
+    }
+    await db.batch([
+      db.prepare('CREATE TABLE fixture_route (epoch INTEGER PRIMARY KEY, read_only INTEGER NOT NULL, rollback_actor TEXT NOT NULL)'),
+      db.prepare('CREATE TABLE fixture_reversal (epoch INTEGER PRIMARY KEY, actor TEXT NOT NULL)'),
+      db.prepare('CREATE TABLE fixture_projection (incident TEXT PRIMARY KEY, revision INTEGER NOT NULL)'),
+      db.prepare('INSERT INTO fixture_route VALUES (1,0,?)').bind(recovery.id),
+    ])
+    const route = () => db.prepare('SELECT epoch,read_only FROM fixture_route').first()
+    const reverse = async (role, expected) => {
+      const principal = await current(role)
+      const change = await db.prepare(`UPDATE fixture_route SET read_only=1,epoch=epoch+1
+        WHERE read_only=0 AND epoch=? AND rollback_actor=? AND EXISTS
+        (SELECT 1 FROM users WHERE id=rollback_actor AND role='operator')`).bind(expected, principal.id).run()
+      return change.meta.changes
+    }
+    await db.prepare(`CREATE TRIGGER fixture_audit AFTER UPDATE ON fixture_route
+      BEGIN INSERT INTO fixture_reversal VALUES(NEW.epoch,NEW.rollback_actor); END`).run()
+    assert.equal(await reverse('operator',1),0)
+    assert.equal(await reverse('viewer',1),0)
+    assert.equal(await reverse('recovery',0),0)
+    await db.prepare("CREATE TRIGGER fixture_fault BEFORE INSERT ON fixture_reversal BEGIN SELECT RAISE(ABORT,'reversal audit failure'); END").run()
+    await assert.rejects(reverse('recovery',1), /reversal audit failure/)
+    await db.prepare('DROP TRIGGER fixture_fault').run()
+    assert.deepEqual(await route(), {epoch:1,read_only:0})
+    assert.equal(await db.prepare('SELECT count(*) FROM fixture_reversal').first('count(*)'),0)
+    assert.deepEqual(await request(publish,200,publishRequest), result)
+    await request(publish,409,{role:'recovery',actor:recovery.id,key:key(),raw})
+    // Seed an inert outbox record for the actual committed projection. Keep
+    // advancement behind an explicit barrier instead of sleeping for visibility.
+    const event = randomUUID()
+    await db.prepare(`INSERT INTO incident_publication_outbox
+      (event_id,incident_id,revision,envelope_version,application_id,wire_body,created_at,next_attempt_at)
+      SELECT ?,id,version,1,'local-disabled','{}',0,0 FROM incidents WHERE id=? AND draft=0`).bind(event,draft.id).run()
+    const visible = () => db.prepare('SELECT revision FROM fixture_projection').first()
+    assert.equal(await visible(),null)
+    assert.equal((await outbox()).length,1)
+    const project = async () => (await db.prepare(`INSERT OR IGNORE INTO fixture_projection
+      SELECT incident_id,revision FROM incident_publication_outbox WHERE event_id=?`).bind(event).run()).meta.changes
+    assert.equal(await project(),1)
+    assert.equal(await project(),0)
+    assert.deepEqual(await visible(),{revision:2})
+    assert.equal(await reverse('recovery',1),1)
+    assert.equal(await reverse('recovery',1),0)
+    assert.equal(await reverse('recovery',2),0)
+    const verifyReversal = async () => {
+      assert.deepEqual(await route(),{epoch:2,read_only:1})
+      assert.deepEqual((await db.prepare('SELECT * FROM fixture_reversal').all()).results,[{epoch:2,actor:recovery.id}])
+      const [pending] = await outbox()
+      assert.equal(pending.attempt_count,0)
+      assert.equal(pending.state,'pending')
+      assert.deepEqual(await visible(),{revision:2})
+      assert.deepEqual(await request(board,200,{role:'viewer'}),published)
+      for (const [role,actor] of [['operator',operator.id],['recovery',recovery.id]]) {
+        await request(publish,405,{role,actor,raw,key:key()})
+        await request(admin,405,{role,actor,raw:draftBody,key:key()})
+      }
+      assert.deepEqual({...await state(),outbox:[]},committed)
+    }
+    for (let boot=0; boot<2; boot++) {
+      const control = await route()
+      await runtime.dispose()
+      runtime = start('local',control.read_only===1)
+      db = await runtime.getD1Database('DB','operations')
+      await verifyReversal()
+    }
+    log('fixture-route-reversal', {actors:2, reversalAudits:1, projectionCommits:1, restarts:2, pending:1, outboundEvents:0})
     assert.deepEqual(committed.outbox, [])
   }
 } finally {
