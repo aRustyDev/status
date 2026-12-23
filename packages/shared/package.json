@@ -16,7 +16,7 @@
     "dev": "tsc -p tsconfig.json --watch --preserveWatchOutput"
   },
   "dependencies": {
-    "@better-forge/contracts": "0.2.0"
+    "@better-forge/contracts": "0.3.0"
   },
   "devDependencies": {
     "typescript": "^5.7.3"

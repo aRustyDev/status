@@ -9,7 +9,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@better-forge/contracts": "0.2.0",
+    "@better-forge/contracts": "0.3.0",
     "@bsp/shared": "*",
     "@tanstack/react-query": "^5.74.4",
     "react": "^19.0.0",
