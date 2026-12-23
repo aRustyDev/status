@@ -67,6 +67,19 @@ const common = { modules: true, compatibilityDate: date }
 // Only Miniflare loads this wrapper. Hash the original bundles and collect
 // allowlisted fields across the actual gateway -> operations service binding.
 const samples = []
+let projectionReached
+let projectionRelease
+let projectionReady
+let projectionContinue
+function armProjectionBarrier() {
+  projectionReady = new Promise(resolve => { projectionReached = resolve })
+  projectionContinue = new Promise(resolve => { projectionRelease = resolve })
+}
+async function holdProjection() {
+  projectionReached()
+  await projectionContinue
+  return new globalThis.Response(null, { status: 204 })
+}
 function measured(component, script) {
   const wrapper = `
     import worker from './bundle.mjs'
@@ -74,7 +87,13 @@ function measured(component, script) {
       ...worker,
       async fetch(request, env, ctx) {
         const id = request.headers.get('X-Fixture-Trace')
-        if (!id) return worker.fetch(request, env, ctx)
+        if (!id) {
+          const response = await worker.fetch(request, env, ctx)
+          if ('${component}' === 'gateway' && request.headers.get('X-Fixture-Hold-Projection') === '1') {
+            await env.FIXTURE_BARRIER.fetch('https://barrier.invalid/')
+          }
+          return response
+        }
         const start = performance.now()
         const response = await worker.fetch(request, env, ctx)
         await env.FIXTURE_SAMPLE.fetch('https://sample.invalid/', {
@@ -136,7 +155,7 @@ function start(environment = 'local') {
       ...common, name: 'gateway', ...measured('gateway', gateway), outboundService: blockedEgress,
       bindings: { UI_MODE: 'bsp' },
       serviceBindings: {
-        FIXTURE_SAMPLE: collect, API: 'operations', STATUS_API: 'status', MONITORING_API: 'monitoring',
+        FIXTURE_SAMPLE: collect, FIXTURE_BARRIER: holdProjection, API: 'operations', STATUS_API: 'status', MONITORING_API: 'monitoring',
         ADMIN_UI: 'admin-ui', STATUS_UI: 'status-ui',
       },
     }, ...['operations', 'status', 'monitoring'].map(apiWorker), ...['admin', 'status'].map(uiWorker)],
@@ -144,9 +163,10 @@ function start(environment = 'local') {
 }
 
 let runtime
-async function request(path, expected, { role, raw, key, actor, requestOrigin = origin, accept, method, trace, selector } = {}) {
+async function request(path, expected, { role, raw, key, actor, requestOrigin = origin, accept, method, trace, selector, holdProjection = false } = {}) {
   const headers = new globalThis.Headers()
   if (trace) headers.set('X-Fixture-Trace', trace)
+  if (holdProjection) headers.set('X-Fixture-Hold-Projection', '1')
   if (selector) headers.set('X-Status-Preview', selector)
   if (role) headers.set('Cf-Access-Jwt-Assertion', tokens[role])
   if (accept) headers.set('Accept', accept)
@@ -283,7 +303,13 @@ try {
   assert.deepEqual(await state(), draftState)
   await request(publish, 403, { ...mutation, raw, key: key(), requestOrigin: 'https://other.example.test' })
   await request(publish, 409, { ...mutation, raw: '{"version":2}', key: key() })
+  // A second operator must not borrow the publisher's actor identity, and a
+  // stale request under its own identity must not alter the draft either.
+  await request(publish, 403, { role: 'recovery', actor: operator.id, raw, key: key() })
+  await request(publish, 409, { role: 'recovery', actor: recovery.id, raw: '{"version":2}', key: key() })
   assert.deepEqual(await state(), draftState)
+  assert.deepEqual(await request(board, 200, { role: 'viewer' }), [])
+  log('distinct-actor-d1-guards', { borrowed: 403, stale: 409, visible: 0, outboundEvents: 0 })
   log('access-origin-draft-and-stale')
 
   const publishKey = key()
@@ -334,6 +360,15 @@ try {
   assert.deepEqual(await state(), draftState)
   assert.deepEqual(await request(board, 200, { role: 'viewer' }), [])
   if (!transport) {
+    // The failed transaction leaves no intent for a disabled relay to pick up.
+    const beforeTick = await state()
+    const operations = await runtime.getWorker('operations')
+    assert.equal((await operations.scheduled({ cron: '* * * * *' })).outcome, 'ok')
+    assert.deepEqual(await state(), beforeTick)
+    assert.deepEqual(await outbox(), [])
+    log('failed-publication-disabled-relay-tick', { pending: 0, outboundEvents: 0 })
+  }
+  if (!transport) {
     // Exercise the failure boundary across a complete local runtime replacement.
     // The injected fault must still be active until explicitly removed.
     await runtime.dispose()
@@ -369,10 +404,19 @@ try {
     log('receipt-failure-rolls-back-publication', { visible: 0, outboundEvents: 0 })
     // Two simultaneous retries use the same operation identity after the
     // failed receipt write. Both must observe the single committed result.
-    const retries = await Promise.all([
-      request(publish, 200, publishRequest),
-      request(publish, 200, publishRequest),
-    ])
+    armProjectionBarrier()
+    const heldRead = request(board, 200, { role: 'viewer', holdProjection: true })
+    await projectionReady
+    let retries
+    try {
+      retries = await Promise.all([
+        request(publish, 200, publishRequest),
+        request(publish, 200, publishRequest),
+      ])
+    } finally {
+      projectionRelease()
+    }
+    assert.deepEqual(await heldRead, [])
     assert.deepEqual(retries[0], retries[1])
     // This is an upper bound from both acknowledgements to the first
     // authorized read. It does not measure provider replication latency.
@@ -380,6 +424,7 @@ try {
     const immediate = await observeBoard('viewer')
     const elapsedMs = globalThis.performance.now() - acknowledged
     assert.deepEqual(immediate.map(row => row.id), [draft.id])
+    log('held-stale-projection-then-fresh-read', { heldVisible: 0, freshVisible: 1, outboundEvents: 0 })
     log('ack-to-board-read', { elapsedMs, visible: 1 })
     const recovered = await state()
     assert.deepEqual(recovered.row, { draft: 0, version: 2 })
@@ -468,6 +513,10 @@ try {
     await readFile(join(assetDirectory('admin'), adminModule.slice('/admin'.length)), 'utf8'))
   assert.deepEqual(await state(), committed)
   const published = await observeBoard('viewer')
+  // This bounds a local post-ack read only; it is not a replication-lag SLA.
+  const readStarted = globalThis.performance.now()
+  assert.deepEqual(await observeBoard('viewer'), published)
+  log('local-post-commit-projection-read', { elapsedMs: globalThis.performance.now() - readStarted, visible: published.length })
   await observeBoard(undefined)
   await observeBoard('otherAudience')
   assert.deepEqual(await state(), committed)
