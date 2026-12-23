@@ -124,6 +124,8 @@ test('isolated fixtures use only release-owned Workers and the owned database', 
       assert.ok((config.services||[]).every(service=>Object.values(names).includes(service.service)))
     }
     assert.deepEqual(order.slice(0, 4), ['fence', 'fixture', 'cas', 'probe'])
+    assert.deepEqual(JSON.parse(readFileSync(path.join(dir, 'cas.json'))).observability,
+      { enabled: false, logs: { enabled: false }, traces: { enabled: false } })
     for (const id of ['fixture', 'cas']) {
       const config = JSON.parse(readFileSync(path.join(dir, `${id}.json`)))
       assert.equal(config.name, names[id])
@@ -145,6 +147,8 @@ test('isolated fixtures use only release-owned Workers and the owned database', 
     assert.equal(api.vars.MONITOR_OAUTH2_READY, undefined)
     const oauthSettings = { ...fixtureSettings, isolatedFixture: {...fixtureSettings.isolatedFixture, oauth2:true} }
     createBranchConfigs({ settings:oauthSettings, selector:select, sha, branchDir:'/feature', dir })
+    assert.deepEqual(JSON.parse(readFileSync(path.join(dir, 'cas.json'))).observability,
+      { enabled: false, logs: { enabled: false }, traces: { enabled: false } })
     for (const id of ['api', 'statusApi', 'monitoring', 'probe', 'cas']) {
       const config = JSON.parse(readFileSync(path.join(dir, `${id}.json`)))
       assert.equal(JSON.parse(config.vars.OAUTH2_PROVIDERS)[0].serviceId, names.fixture)
